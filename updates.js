@@ -1,0 +1,2 @@
+'use strict';
+const selector=document.getElementById('updateLanguage');function showLanguage(value){const language=value==='en'?'en':'zh-Hant';document.documentElement.lang=language;document.documentElement.dataset.language=language;selector.value=language;document.title=language==='en'?'Update log · Cinderstairs':'更新日誌 · Cinderstairs';}showLanguage(new URLSearchParams(location.search).get('lang')||'zh-Hant');selector.addEventListener('change',()=>showLanguage(selector.value));
