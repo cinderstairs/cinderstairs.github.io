@@ -71,7 +71,7 @@ function renderCampEvent(){const e=s.camp.event,card=textNode('section','','camp
  add('skip',echoLine('Let the moment pass','不參與，繼續休息'));$('choices').appendChild(card);
 }
 const hearthRender=renderCamp;renderCamp=function(){ensureHearth();hearthRender();if(s.camp.view==='center')renderCampEvent();if(s.camp.view==='travelers'&&!s.camp.conversation){$('choices').replaceChildren();renderCampServices();}};
-const hearthVictory=victory;victory=function(){const back=s.campReturn,moss=hasGift('moss');hearthVictory();if(moss)heal(maxHp()*.03);if(back){s.camp=back;s.campReturn=null;s.phase='camp';s.enemy=null;s.camp.view='center';addGold(40);s.reputation+=2;} };
+const hearthVictory=victory;victory=function(){const back=s.campReturn,moss=hasGift('moss');hearthVictory();if(moss)heal(maxHp()*effectValue(.03,.06));if(back){s.camp=back;s.campReturn=null;s.phase='camp';s.enemy=null;s.camp.view='center';addGold(40);s.reputation+=2;} };
 const hearthNext=nextEvent;nextEvent=function(){if(s.scoutedEvent){const result=s.scoutedEvent;s.scoutedEvent=null;return result;}return hearthNext();};
 const CAMP_VOICES=[echoLine('A traveler by the fire','營火旁的旅人'),echoLine('Two tired adventurers','兩位疲憊的冒險者'),echoLine('Someone near the kettle','水壺旁的人'),echoLine('A voice from the tents','帳篷間的聲音'),echoLine('An off-duty sentry','輪休的哨兵'),echoLine('A passing merchant','路過的商販')];
 const CAMP_CHAT=[

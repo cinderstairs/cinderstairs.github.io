@@ -36,7 +36,7 @@ const ECHO_EFFECTS={
 };
 for(const [id,[en,zh,desc,translation]]of Object.entries(ECHO_EFFECTS)){EFFECTS[id].name=echoLine(en,zh);EFFECTS[id].desc=echoLine(desc,translation);}
 function giftTable(item){return item.kind==='armor'?ARMOR_GIFTS:WEAPON_GIFTS;}
-function giftOf(item){return item.gift?giftTable(item)[item.gift]:null;}
+function giftOf(item){const gift=item.gift?giftTable(item)[item.gift]:null;return gift?{...gift,desc:battleEffectDescription(item.gift,gift.desc)}:null;}
 function curseOf(item){return (item.kind==='armor'?ARMOR_BARGAINS:CURSES)[item.curse];}
 function hasGift(id){return equipped().gift===id||wearing().some(item=>item.gift===id);}
 function armorCurseCount(id){return wearing().filter(item=>item.curse===id).length;}
@@ -52,7 +52,8 @@ const ECHO_BUFF_STATS={
 };
 function applyEchoStats(out){if(hasGift('wayfarer'))out.speed+=6;if(hasGift('steward'))out.goldBonus+=.1;for(const buff of s.buffs)if(buff.remaining>0&&Object.hasOwn(ECHO_BUFF_STATS,buff.id))ECHO_BUFF_STATS[buff.id](out);out.healing=Math.max(-.5,out.healing);out.goldBonus=Math.max(-.5,out.goldBonus);}
 function tryEmberRevival(){if(s.hp>0||s.phoenixUsed||!hasGift('phoenix'))return false;s.phoenixUsed=true;s.hp=Math.max(1,Math.ceil(maxHp()*.15));log(echoLine('The last ember brings you back. This gift is spent for this run.','最後餘燼將你拉回生死交界；這趟冒險的復甦次數已用盡。'));effectFx('lifesteal');return true;}
-function afterEchoStrike(dealt){const e=s.enemy;if(hasEffect('ward')&&s.strikes%3===0){s.shield=Math.max(s.shield,Math.ceil(maxHp()*.05));s.shieldTurns=2;}if(hasGift('sanguine'))heal(Math.min(maxHp()*.03,dealt*.05));if(hasGift('winter')&&s.strikes%4===0)e.freeze=1;if(hasGift('mirror')&&s.strikes%4===0&&e.hp>0)hitEnemy(dealt*.5,echoLine('Twin reflection','雙生迴響'));if(hasGift('starwell')&&s.strikes%4===0)s.cooldowns=s.cooldowns.map(n=>Math.max(0,n-1));if(e.vulnerable>0)e.vulnerable--;}
+function bloodwovenAmount(dealt){return Math.min(maxHp()*effectValue(.02,.04),dealt*effectValue(.04,.09));}
+function afterEchoStrike(dealt){const e=s.enemy;if(hasEffect('ward')&&s.strikes%3===0){s.shield=Math.max(s.shield,Math.ceil(maxHp()*effectValue(.05,.10)));s.shieldTurns=2;}if(hasGift('sanguine')){const shared=s.synergy&&hasEffect('lifesteal')?bloodwovenAmount(dealt):0;heal(Math.min(maxHp()*effectValue(.03,.06)-shared,dealt*effectValue(.05,.12)));}if(hasGift('winter')&&s.strikes%4===0)e.freeze=1;if(hasGift('mirror')&&s.strikes%4===0&&e.hp>0)hitEnemy(dealt*.5,echoLine('Twin reflection','雙生迴響'));if(hasGift('starwell')&&s.strikes%4===0){reduceCombatCooldown(0,1);reduceCombatCooldown(1,1);}if(e.vulnerable>0)e.vulnerable--;}
 const baseArmorStats=armorStats;armorStats=function(item){const out=baseArmorStats(item),extra=ARMOR_BARGAINS[item.curse]?.stats||{};for(const [key,n]of Object.entries(extra))out[key]=(out[key]||0)+n;return out;};
 const baseWeapon=weapon;weapon=function(...args){return {...baseWeapon(...args),gearRevision:9};};
 const baseArmor=armor;armor=function(...args){return {...baseArmor(...args),gearRevision:9};};
@@ -107,3 +108,31 @@ const echoLegacyItem=migrateItem;migrateItem=function(old,hero){const item=echoL
 
 
 if(typeof qaTimings!=='undefined')qaTimings.chatter ||= [];
+
+const EFFECT_BALANCE_TEXT={
+ bleed:["3 turns. Each tick ignores armor and deals 8% enemy max HP, or 4% to minibosses. Refreshes without stacking.", "持續 3 回合，每跳無視護甲，造成敵人最大生命 8%，對小頭目為 4%。只刷新，不疊加。"],
+ poison:["4 turns, up to 3 stacks. Each stack per tick ignores armor and deals 3% enemy max HP, or 1.5% to minibosses.", "持續 4 回合，最多 3 層。每層每跳無視護甲，造成敵人最大生命 3%，對小頭目為 1.5%。"],
+ lifesteal:["Heal 9% of actual direct weapon damage, capped at 4% max HP per hit. Both weapon lifesteal effects together cap at 6% max HP.", "恢復實際武器直接傷害的 9%，每擊最多最大生命 4%。兩種武器吸血合計最多最大生命 6%。"],
+ sanguine:["Heal 12% of actual direct weapon damage, capped at 6% max HP per hit including Bloodwoven.", "恢復實際武器直接傷害的 12%，含汲血每擊合計最多最大生命 6%。"],
+ ward:["Every third damaging weapon action grants a 10% max-HP shield for two enemy responses.", "每第 3 次武器傷害行動取得最大生命 10% 的護盾，持續 2 次敵方回應。"],
+ sanctuary:["Take 12% less enemy attack damage. Duplicate copies do not stack.", "敵方攻擊傷害降低 12%，同名贈禮不疊加。"],
+ moss:["Restore 6% max HP on victory. Duplicate copies do not stack.", "勝利時恢復最大生命 6%，同名贈禮不疊加。"],
+ recovery:["Restore 6% max HP on victory.", "勝利時恢復最大生命 6%。"],
+ trail:["Once per fight, a successful evade reduces the longest usable cooldown by up to 2 within the combat limits.", "每場一次，成功閃避可縮短最長且可縮的冷卻，最多 2 回合，仍受戰鬥上限限制。"],
+ ruby:["Every two critical hits in battle, restore 9% max HP.", "每場戰鬥每打出兩次暴擊，恢復最大生命 9%。"],
+ shell:["Before damage on your first block each fight, gain a 24% max-HP shield.", "每場首次格擋時，受傷前取得最大生命 24% 的護盾。"],
+ braid:["Once per fight, two or more simultaneous damaging ailments deal an extra 75% of attack.", "每場一次，至少兩種傷害異常同回合跳傷時，追加攻擊力 75%。"],
+ flask:["Your first healing potion in battle also grants a 25% max-HP shield.", "每場首次喝治療藥水時，另取得最大生命 25% 的護盾。"],
+ thorn:["Guarding a heavy attack adds 65% of your attack to the counter.", "防禦重擊時，反擊額外造成自身攻擊力 65%。"],
+ husk:["Start each fight with a 16% max-HP shield.", "每場開戰時取得最大生命 16% 的護盾。"],
+ spool:["Once per fight, a Guard can cut the longest usable cooldown by up to 2 within the combat limits.", "每場一次，防禦時可縮短最長且可縮的冷卻，最多 2 回合，仍受戰鬥上限限制。"],
+ hook:["Once per fight, your first basic attack against a stance breaks it before dealing damage.", "每場一次，首次用普攻對付架勢時，先拆架勢再結算傷害。"],
+ mercy:["Restore 15% max HP if the enemy dies with bleed, burn or poison, or 20% with at least two. A lethal final tick counts.", "敵人倒下時帶有流血、燃燒或中毒，恢復最大生命 15%；至少兩種時為 20%。致命的最後一跳也算。"],
+ shrapnel:["Once per fight, a bomb spends remaining bleed for 75% of up to two bleed ticks.", "每場一次，炸彈消耗剩餘流血，造成最多兩跳流血傷害的 75%。"],
+ cadence:["The first damaging hit that spends a ready riposte restores 10% max HP each fight.", "每場首次用武器傷害消耗蓄勢時，恢復最大生命 10%。"],
+ rend:["Deal 135% damage. Bleed for 3 turns, or detonate 75% of up to 3 remaining ticks. Base cooldown: 3.", "造成 135% 傷害。施加流血 3 回合，或引爆最多 3 次剩餘跳傷的 75%。基礎冷卻 3。"]
+};
+function battleEffectDescription(id,legacy){
+ const text=EFFECT_BALANCE_TEXT[id];
+ return text&&describesEffectBalance()?echoLine(...text):legacy;
+}

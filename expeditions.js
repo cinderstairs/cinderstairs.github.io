@@ -33,7 +33,7 @@ function chooseExpedition(choice){if(s.phase!=='explore'||!s.exploration||s.rout
  if(id==='map'){if(choice==='fork')s.routePending=true;else s.reputation++;}
  if(id==='memorial'){if(choice==='offering'){s.potions--;expeditionItem('armor',true);}else db.experience.npcBonds.Healer=Math.min(3,(db.experience.npcBonds.Healer||0)+1);}
  if(id==='mirror')addCampBuff(choice==='precision'?'keen':'foresight',choice==='precision'?echoLine('Clear intent','心無旁騖'):echoLine('Still water','心如止水'));
- if(id==='stars'){if(choice==='gift')grantGift(equipped());else{s.cooldowns=[0,0];addSupply('smoke');}}
+ if(id==='stars'){if(choice==='gift')grantGift(equipped());else{s.cooldowns=[0,0];if(usesSynergy())s.castGap=[0,0];addSupply('smoke');}}
  outcome(echoLine('A PATH CHOSEN','已作出選擇'),row[0],row[2].find(([key])=>key===choice)[1]+' · '+echoLine('Your choice has been applied.','選擇的效果已生效。'));playActionSound('gift');commitRender();return true;
 }
 function renderExpedition(){const row=EXPLORATION_EVENTS[s.exploration.id];setEvent(echoLine('DUNGEON ENCOUNTER','地牢見聞'),row[0],row[1]);for(const [key,label]of row[2]){const card=textNode('article','','choice exploration-option');btn(tr(label),()=>chooseExpedition(key),false,!expeditionAllowed(s.exploration.id,key),card);$('choices').appendChild(card);}offer(tr(echoLine('Leave without a cost','不付代價，直接離開')),tr(echoLine('No surprise damage or unavoidable penalty.','不會突然受傷，也沒有必須承受的懲罰。')),()=>chooseExpedition('leave'));}

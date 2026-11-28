@@ -8,7 +8,7 @@ function ensureForge(){ db.settings.audioEnabled ??= true;
  db.abyss ||= {points:0,earned:0,heroes:{},cosmetics:{},background:'default',card:'default',fairBests:Object.fromEntries(Object.keys(CLASSES).map(hero=>[hero,db.records[hero].bestDepth]))};
  if(db.settings.musicStyle==='kawaii'&&!musicPackOwned('kawaii'))db.settings.musicStyle='original';
  ensureStickers();for(const run of [...Object.values(db.runs),db.challenges?.run,s].filter(Boolean))if(run.abyssLoadout?.precision&&!hasAbyssTraining(run.abyssLoadout)){run.abyssBoost=false;if(run.summary)run.summary.abyssBoost=false;}db.abyss.separated ||= {};for(const hero of Object.keys(CLASSES))db.abyss.heroes[hero] ||= {ranks:{},unlocked:[],passive:'none',enabled:true};
- if(s?.mode!=='daily'&&!s?.abyssBoost&&s?.started)db.abyss.fairBests[s.class]=Math.max(db.abyss.fairBests[s.class]||0,s.depth);
+ if(s?.mode!=='daily'&&!usesSynergy()&&!s?.abyssBoost&&s?.started)db.abyss.fairBests[s.class]=Math.max(db.abyss.fairBests[s.class]||0,s.depth);
 }
 function prepareDescent(){
  if(s.mode==='daily'||s.abyssLoadout)return;ensureForge();const profile=db.abyss.heroes[s.class];
@@ -46,7 +46,7 @@ function openForge(tab=forgeTab){
   for(const [id,entry]of Object.entries(ABYSS_UPGRADES)){const rank=profile.ranks[id]||0,card=textNode('section','','journey-card');card.appendChild(textNode('h4',tr(entry.name)+' · '+rank+'/'+entry.max));card.appendChild(textNode('p',tr(entry.desc||names[id])));btn(rank===entry.max?tr('Maximum rank'):tr('Upgrade')+' · '+12*(rank+1)+' AP',()=>purchaseAbyss('rank',id),false,rank===entry.max||db.abyss.points<12*(rank+1),card);root.appendChild(card);}
  }else if(tab==='passives'){
   if(s.started&&!s.ended&&s.abyssLoadout&&s.abyssLoadout.passive!=='none'&&s.abyssLoadout?.passiveRevision!==2)root.appendChild(textNode('p',tr(echoLine('This journey keeps its previous passive effect; reworked effects apply next descent.','本趟冒險保留先前的被動效果；重製後的效果從下趟出發生效。'))));root.appendChild(textNode('h3',tr('Choose one passive')));btn(tr('No passive'),()=>chooseAbyssPassive('none'),profile.passive==='none',false,root);
-  for(const [id,[name,description]]of Object.entries(ABYSS_PASSIVES)){const card=textNode('section','','journey-card');card.appendChild(textNode('h4',tr(name)));card.appendChild(textNode('p',tr(description)));const owned=profile.unlocked.includes(id);btn(tr(owned?profile.passive===id?'Selected':'Select':'Unlock')+(owned?'':' · 30 AP'),()=>owned?chooseAbyssPassive(id):purchaseAbyss('passive',id),owned&&profile.passive===id,!owned&&db.abyss.points<30,card);root.appendChild(card);}
+  for(const [id,[name,description]]of Object.entries(ABYSS_PASSIVES)){const card=textNode('section','','journey-card');card.appendChild(textNode('h4',tr(name)));card.appendChild(textNode('p',tr(id==='ward'?description:battleEffectDescription(id,description))));const owned=profile.unlocked.includes(id);btn(tr(owned?profile.passive===id?'Selected':'Select':'Unlock')+(owned?'':' · 30 AP'),()=>owned?chooseAbyssPassive(id):purchaseAbyss('passive',id),owned&&profile.passive===id,!owned&&db.abyss.points<30,card);root.appendChild(card);}
  }else if(tab==='music'){renderMusicShop(root);
  }else{
   renderCosmeticShop(root);

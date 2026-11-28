@@ -34,17 +34,29 @@ function updateRetention(){
  }
 }
 function routeReady(){return s.phase==='explore'&&s.routePending===true;}
+const CLUE_AFFIXES=['bleed','poison','burn','thorns','echo','execution'];
 function renderRoutes(){
  setEvent('A FORK IN THE HOLLOW','Choose what matters','One road, one cost. Read the choice before you continue.');
- for(const [key,title,description]of ROUTES)offer(tr(title),tr(description),()=>chooseRoute(key),key==='clue'&&(s.hp<=Math.ceil(maxHp()*.1)||s.inventory.length>=MAX_BAG));
+ for(const [key,title,description]of ROUTES){
+  const blocked=key==='clue'&&(s.hp<=Math.ceil(maxHp()*.1)||s.inventory.length>=MAX_BAG);
+  if(key!=='clue'||!usesSynergy()){offer(tr(title),tr(description),()=>chooseRoute(key),blocked);continue;}
+  const card=textNode('div','','choice');
+  card.appendChild(textNode('p',tr(description)));
+  const name=tr(echoLine('Choose an existing enchantment','選擇既有附魔'));
+  const select=textNode('select');select.setAttribute?.('aria-label',name);
+  for(const id of CLUE_AFFIXES){const option=textNode('option',tr(EFFECTS[id].name));option.value=id;select.appendChild(option);}
+  card.appendChild(textNode('label',name));card.appendChild(select);
+  btn(tr(title),()=>chooseRoute(key,select.value),false,blocked,card);$('choices').appendChild(card);
+ }
 }
-function chooseRoute(key){
+function chooseRoute(key,affix){
  if(!routeReady()||!ROUTES.some(route=>route[0]===key))return;
+ if(key==='clue'&&usesSynergy()&&affix!==undefined&&!CLUE_AFFIXES.includes(affix))return;
  const cost=Math.ceil(maxHp()*.1);if(key==='clue'&&(s.hp<=cost||s.inventory.length>=MAX_BAG))return;
  s.routePending=false;s.routes.unshift({depth:s.depth,key});s.routes=s.routes.slice(0,12);
  if(key==='hunt'){startFight(pick(availableMonsters()),false,'route');s.enemy.routeBonus=15+s.depth;}
- else if(key==='clue'){s.hp-=cost;giveItem(weapon(s.level+1,null,false,pick(WEAPONS.filter(item=>item.owner===s.class)).id));outcome('A PRICE PAID','A sign worth following','You trade blood for a weapon suited to your training.');}
- else{heal(maxHp()*.2);clearAilments();s.cooldowns=[0,0];outcome('A MOMENT OF SHELTER','A gentler road','You recover, but leave the richer trail unexplored.');}
+ else if(key==='clue'){s.hp-=cost;giveItem(weapon(s.level+1,usesSynergy()?affix??pick(CLUE_AFFIXES):null,false,pick(WEAPONS.filter(item=>item.owner===s.class)).id));outcome('A PRICE PAID','A sign worth following','You trade blood for a weapon suited to your training.');}
+ else{heal(maxHp()*.2);clearAilments();s.cooldowns=[0,0];if(usesSynergy())s.castGap=[0,0];outcome('A MOMENT OF SHELTER','A gentler road','You recover, but leave the richer trail unexplored.');}
  playActionSound('travel');commitRender();
 }
 function openHeroPicker(){
@@ -72,16 +84,17 @@ function gearCard(item,manage=false){
  return card;
 }
 function honorDetail(id,r=s.summary||s){const value={counter:r.guards??s.metrics?.guards??0,evade:r.dodges??s.dodges,guardian:r.miniKills,depth:r.depth}[id];return tr(ACHIEVEMENTS.find(a=>a[0]===id)[1])+(value===undefined?'':' ×'+value);}
-function captureCardDetails(){const st=stats();return {gold:s.gold,cardRelics:[...heldRelics()],cardStats:{hp:st.hp,dmg:st.dmg,def:st.def,speed:st.speed,crit:st.crit,critDmg:st.critDmg,skillPower:st.skillPower,rep:s.reputation},cardGear:['weapon',...ARMOR_SLOTS].map(slot=>{const item=slot==='weapon'?equipped():s.inventory.find(i=>i.id===s.armor[slot]);return {slot,name:item?.name||'Empty slot',level:item?.level||0,effects:[...(item?.effects||[])],giftName:item?giftOf(item)?.name||'':'',curseName:item?curseOf(item)?.name||'':''};})};}
+function captureCardDetails(){const st=stats();return {gold:s.gold,...(usesSynergy()?{cardSkills:selectedSkills().map(skill=>skill.id)}:{}),cardRelics:[...heldRelics()],cardStats:{hp:st.hp,dmg:st.dmg,def:st.def,speed:st.speed,crit:st.crit,critDmg:st.critDmg,skillPower:st.skillPower,rep:s.reputation},cardGear:['weapon',...ARMOR_SLOTS].map(slot=>{const item=slot==='weapon'?equipped():s.inventory.find(i=>i.id===s.armor[slot]);return {slot,name:item?.name||'Empty slot',level:item?.level||0,effects:[...(item?.effects||[])],giftName:item?giftOf(item)?.name||'':'',curseName:item?curseOf(item)?.name||'':''};})};}
 function cardDetails(){
  if(!s.summary)return captureCardDetails();
- const {gold,cardRelics,cardStats,cardGear}=s.summary;
- return {gold,cardRelics,cardStats,cardGear};
+ const {gold,cardSkills,cardRelics,cardStats,cardGear}=s.summary;
+ return {gold,cardSkills,cardRelics,cardStats,cardGear};
 }
+function cardSkillNames(r=s.summary||s){const options=skillOptions(r.class);return (cardDetails().cardSkills||[]).flatMap(id=>{const skill=options.find(option=>option.id===id);return skill?[tr(skill.name)]:[];});}
 function cardRelicNames(){return (cardDetails().cardRelics||[]).filter(id=>Object.hasOwn(ABYSS_RELICS,id)).map(id=>tr(ABYSS_RELICS[id][0]));}
 function cardGearLines(r=s.summary||s){const data=cardDetails();if(!data.cardGear)return [tr(r.weapon||'Not recorded'),...(r.armor||[]).map(name=>tr(name))];return data.cardGear.map(item=>tr(item.slot==='weapon'?'Weapon':SLOT_NAMES[item.slot])+': '+tr(item.name)+(item.level?' · '+tr('Lv.')+item.level:''));}
 function cardStatLines(){const st=cardDetails().cardStats;return st?[[tr('Max HP'),Math.round(st.hp)],[tr('Damage'),Math.round(st.dmg)],[tr('Defense'),Math.round(st.def)],[tr('Speed'),Math.round(st.speed)],[tr('Crit chance'),Math.round(st.crit*100)+'%'],[tr('Crit damage'),Math.round(st.critDmg*100)+'%'],[tr('Reputation'),st.rep],[tr('Skill damage bonus'),st.skillPower===undefined?tr('Not recorded'):'+'+(Math.round(st.skillPower*1000)/10)+'%']]:[[tr('Max HP'),tr('Not recorded')],[tr('Damage'),tr('Not recorded')]];}
-function shareCaption(){const r=s.summary||s,data=cardDetails(),relics=cardRelicNames();return ['CINDERSTAIRS · '+tr(CLASSES[r.class].hero),...(r.abyssBoost?[tr('Upgraded journey · personal records only')]:[]),...(r.mode==='daily'&&r.modifier?[tr(DAILY_CHALLENGES[r.modifier][0])+(r.date?' · '+r.date:'')]:[]),tr('Depth')+' '+r.depth+' · '+tr('Level')+' '+r.level+' · '+tr('Kills')+' '+r.kills+' · '+tr('Minibosses')+' '+r.miniKills,tr('Gold remaining')+': '+(data.gold??tr('Not recorded')),cardStatLines().map(([k,v])=>k+' '+v).join(' · '),...cardGearLines(r),...(relics.length?[tr(RELIC_LABEL)+': '+relics.join(' · ')]:[]),...(data.cardGear||[]).filter(i=>i.effects.length||i.giftName||i.curseName).map(i=>tr(i.slot==='weapon'?'Weapon':SLOT_NAMES[i.slot])+': '+[...i.effects.map(id=>tr(EFFECTS[id].name)),i.giftName&&tr(i.giftName),i.curseName&&tr(i.curseName)].filter(Boolean).join(' · ')),...(r.honors||runHonors()).slice(0,3).map(id=>honorDetail(id,r)),...(r.newBest?[tr('New personal best!')]:[]),'https://cinderstairs.github.io/'].join('\n');}
+function shareCaption(){const r=s.summary||s,data=cardDetails(),relics=cardRelicNames();return ['CINDERSTAIRS · '+tr(CLASSES[r.class].hero),...(r.abyssBoost?[tr('Upgraded journey · personal records only')]:[]),...(r.mode==='daily'&&r.modifier?[tr(DAILY_CHALLENGES[r.modifier][0])+(r.date?' · '+r.date:'')]:[]),tr('Depth')+' '+r.depth+' · '+tr('Level')+' '+r.level+' · '+tr('Kills')+' '+r.kills+' · '+tr('Minibosses')+' '+r.miniKills,tr('Gold remaining')+': '+(data.gold??tr('Not recorded')),cardStatLines().map(([k,v])=>k+' '+v).join(' · '),...cardGearLines(r),...(data.cardSkills?[tr(echoLine('Equipped skills','配置技能'))+' · '+cardSkillNames(r).join(' / ')]:[]),...(relics.length?[tr(RELIC_LABEL)+': '+relics.join(' · ')]:[]),...(data.cardGear||[]).filter(i=>i.effects.length||i.giftName||i.curseName).map(i=>tr(i.slot==='weapon'?'Weapon':SLOT_NAMES[i.slot])+': '+[...i.effects.map(id=>tr(EFFECTS[id].name)),i.giftName&&tr(i.giftName),i.curseName&&tr(i.curseName)].filter(Boolean).join(' · ')),...(r.honors||runHonors()).slice(0,3).map(id=>honorDetail(id,r)),...(r.newBest?[tr('New personal best!')]:[]),'https://cinderstairs.github.io/'].join('\n');}
 function nativeShareAvailable(){try{return typeof navigator!=='undefined'&&!!navigator.share&&!!navigator.canShare?.({files:[new File([''],'emberdeep.png',{type:'image/png'})]});}catch{return false;}}
 function openShareCard(format=cardFormat){
  cardFormat=['portrait','square'].includes(format)?format:'portrait';const root=$('shareContent');root.replaceChildren();$('shareStatus').textContent='';
@@ -104,7 +117,9 @@ function renderCard(format='square',decorate=true){
  const data=cardDetails();for(const [i,[label,value]]of [[tr('Level'),r.level],[tr('Kills'),r.kills],[tr('Minibosses'),r.miniKills],[tr('Gold remaining'),data.gold??tr('Not recorded')]].entries()){c.fillStyle='#0f1d15';c.fillRect(90+i*225,425,211,85);cardText(c,label,102+i*225,452,192,21,undefined,1);cardText(c,String(value),102+i*225,491,192,32,color,1);}
  cardStatLines().forEach(([label,value],i)=>{const x=90+(i%4)*225,y=548+Math.floor(i/4)*57;cardText(c,label,x,y,210,20,undefined,1);cardText(c,String(value),x,y+27,210,25,color,1);});
  const relics=cardRelicNames(),showRelics=relics.length>0;
- cardText(c,tr('Weapons & armor'),90,666,900,26,color,1);
+ const skills=cardSkillNames(r);
+ cardText(c,tr('Weapons & armor'),90,666,420,26,color,1);
+ if(skills.length)cardText(c,skills.join(' / '),530,666,460,22,color,1);
  cardGearLines(r).forEach((line,i)=>cardText(c,line,90,showRelics?695+i*27:706+i*36,900,25,undefined,1));
  if(showRelics){
   cardText(c,tr(RELIC_LABEL),90,807,900,26,color,1);

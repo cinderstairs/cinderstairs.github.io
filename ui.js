@@ -6,7 +6,7 @@ function setEvent(tag,title,description){$('eventTag').textContent=tag;$('eventT
 function statText(values){const names={def:'DEF',hp:'max HP',speed:'speed',crit:'crit chance',critDmg:'crit damage',skillPower:'skill damage',healing:'healing',goldBonus:'gold bonus'};return Object.entries(values).map(([key,n])=>(n>=0?'+':'')+(key==='crit'||key==='critDmg'||key==='skillPower'||key==='healing'||key==='goldBonus'?Math.round(n*100)+'%':n)+' '+names[key]).join(' · ');}
 function details(item){
   if(item.kind==='armor'){const set=ARMOR_SETS.find(a=>a.id===item.set);return 'Lv.'+item.level+' · '+item.slot+' · '+statText(armorStats(item))+' · '+set.desc;}
-  const base=baseOf(item);return 'Lv.'+item.level+' · '+item.rarity+' · +'+item.power+' weapon damage · '+base.perk+' Preferred: '+CLASSES[base.owner].name+'. '+item.effects.map(e=>EFFECTS[e].desc).join(' ')+(item.curse?' CURSE: '+curseOf(item).desc:'');
+  const base=baseOf(item);return 'Lv.'+item.level+' · '+item.rarity+' · +'+item.power+' weapon damage · '+base.perk+' ' +'Preferred: '+CLASSES[base.owner].name+'. '+item.effects.map(e=>battleEffectDescription(e,EFFECTS[e].desc)).join(' ')+(item.curse?' CURSE: '+curseOf(item).desc:'');
 }
 function offer(title,description,fn,disabled=false,className=''){const card=textNode('div','','choice '+className);card.appendChild(textNode('p',description));btn(title,fn,false,disabled,card);$('choices').appendChild(card);}
 function render(){
@@ -23,6 +23,11 @@ function render(){
   renderEquipment();renderQuests();renderSkills();renderGearTabs();renderHeldRelics();
   $('log').replaceChildren();s.log.forEach(item=>{const p=textNode('p');p.append(textNode('span',String(item.d).padStart(2,'0')),document.createTextNode(item.t));$('log').appendChild(p);});
   const badges=[...Object.entries(s.status).filter(([,n])=>n>0).map(([k,n])=>k+' '+n+' turns'),s.focus?'+60% riposte ready':'',s.shield?'Shield '+s.shield+' ('+s.shieldTurns+' enemy actions)':'',s.smoke?'Smoke: next attack evaded':'',s.nextCrit?'Next damaging action: guaranteed crit':''].filter(Boolean);
+  const trial=combatTrialState()||s.synergy;
+  if(trial?.breach)badges.push(tr(echoLine('Next action: Basic attack breaks an active stance','下一次行動：普攻可破除現有架勢')));
+  if(trial?.lastSkill!=null&&!trial.alternated&&!trial.swapped&&(!s.synergy||flowTechnique()))badges.push(tr(echoLine('Swap skills to shorten the previous skill’s cooldown once','交替施技可縮短上一項技能冷卻，本場一次')));
+  if(s.synergy?.froze)badges.push(tr(echoLine('Next freeze chills instead','下一次冰凍只會削弱攻擊')));
+  if(s.synergy?.burstReady)badges.push(tr(echoLine('Finisher ready below 35% HP','收割已準備：低於 35% 生命時普攻必暴')));
   $('status').textContent=badges.join(' · ');$('buffs').replaceChildren();s.buffs.forEach(buff=>$('buffs').appendChild(textNode('span',buff.name+' · '+buff.remaining+' victories','buff')));
   $('currentRecord').textContent='Runs '+record().runs+' · Best depth '+Math.max(record().bestDepth,s.depth)+' · Lifetime kills '+record().totalKills;
   $('actions').replaceChildren();$('choices').replaceChildren();$('campNav').replaceChildren();$('campNav').hidden=s.phase!=='camp';$('choices').className=s.phase==='camp'?'choices camp-view':'choices';$('intent').hidden=s.phase!=='fight';$('enemyHealth').style.display=s.phase==='fight'?'block':'none';$('enemyEffects').replaceChildren();
@@ -43,14 +48,31 @@ function renderQuests(){
   if(!s.quests.length)$('quests').appendChild(textNode('p','Five contract types await at camp. Up to 3 can be active.','muted'));
 }
 function renderSkills(){
-  $('skillCards').replaceChildren();CLASSES[s.class].skills.forEach((skill,index)=>{const el=textNode('div','','skill-card');el.appendChild(textNode('b',skill.name));el.appendChild(textNode('p',skill.desc));el.appendChild(textNode('span',s.cooldowns[index]?'Recharging: '+s.cooldowns[index]+' actions':'Ready','effect'));$('skillCards').appendChild(el);});
+  const cards=$('skillCards');cards.replaceChildren();
+  const options=skillOptions(s.class),picks=s.skillLoadout||[0,1];
+  selectedSkills().forEach((skill,index)=>{
+    const el=textNode('div','','skill-card');
+    el.appendChild(textNode('b',tr(skill.name)));
+    if(canConfigureSkills()){
+      const label=textNode('label',tr(index===0?echoLine('Slot 1 [S]','技能 1 [S]'):echoLine('Slot 2 [F]','技能 2 [F]')));
+      const select=textNode('select');
+      for(const [i,option] of options.entries()){
+        const row=textNode('option',tr(option.name));row.value=String(i);row.disabled=i===picks[1-index];select.appendChild(row);
+      }
+      select.value=String(picks[index]);select.onchange=()=>configureSkill(index,Number(select.value));
+      label.appendChild(select);el.appendChild(label);
+    }
+    el.appendChild(textNode('p',tr(skill.desc)));
+    if(picks[index]>=2)el.appendChild(textNode('p',tr(echoLine('Base cooldown','基礎冷卻'))+' '+skill.cd+(skill.multi?' · '+tr(echoLine('Direct damage','直接傷害'))+' '+Math.round(skill.multi*100)+'%':''),'effect'));
+    el.appendChild(textNode('span',s.cooldowns[index]?'Recharging: '+s.cooldowns[index]+' actions':'Ready','effect'));cards.appendChild(el);
+  });
 }
 function renderFight(){
   const e=s.enemy,intent=enemyIntent();setEvent(e.mini?'MINIBOSS ENCOUNTER':'MONSTER ENCOUNTER',e.name,'Lv.'+e.level+' · '+Math.ceil(e.hp)+' / '+e.max+' HP · '+e.atk+' ATK · '+e.speed+' SPEED'+' · '+tr(echoLine('Armor value','護甲值'))+': '+enemyGuard()+' ('+Math.round(enemyReduction()*100)+'%)'+(e.vulnerable>0?' · '+tr(echoLine('Exposed','破綻'))+' '+e.vulnerable:''));
   $('enemyHealth').firstElementChild.style.width=clamp(e.hp/e.max*100,0,100)+'%';
   $('intent').textContent='NEXT: '+intent[0]+' · ~'+Math.round(e.atk*intent[1]*(1+e.enrage))+' base damage before your defenses. '+intentHint(intent[2]);
   for(const [kind,turns]of [['bleed',e.bleed],['poison',e.poisonTurns],['burn',e.burn],['frost',e.freeze]])if(turns>0){const tag=textNode('span','','enemy-effect '+kind);tag.appendChild(effectSymbol(EFFECTS[kind]));tag.appendChild(document.createTextNode(kind+' · '+turns+(kind==='poison'?' turns / '+e.poison+' stacks':' turns')));$('enemyEffects').appendChild(tag);}
-  btn('⚔ Attack [A]',()=>turn('attack'),true);CLASSES[s.class].skills.forEach((skill,index)=>{const b=btn(skill.name+(s.cooldowns[index]?' ('+s.cooldowns[index]+')':index?' [F]':' [S]'),()=>turn('skill'+index),false,s.cooldowns[index]>0);b.title=skill.desc;});
+  btn('⚔ Attack [A]',()=>turn('attack'),true);selectedSkills().forEach((skill,index)=>{const b=btn(skill.name+(s.cooldowns[index]?' ('+s.cooldowns[index]+')':index?' [F]':' [S]'),()=>turn('skill'+index),false,s.cooldowns[index]>0);b.title=skill.desc;});
   btn('⛨ Guard [G]',()=>turn('guard')).title='Reduce attack damage by 80%, block new contact effects, bank +60% damage; counter heavy attacks.';
   btn('Dodge '+Math.round(dodgeChance()*100)+'% [D]',()=>turn('dodge')).title='Success avoids the attack and its contact effects. Failure takes a normal hit. Existing ailments still tick.';
 }
@@ -74,7 +96,7 @@ function shopOffer(item){
   if(item.kind==='weapon'){
     card.appendChild(textNode('h4','Enchantments'));const list=textNode('ul','','stock-effects');
     if(!item.effects.length)list.appendChild(textNode('li','No enchantments'));
-    item.effects.forEach(key=>{const el=textNode('li');el.appendChild(textNode('b',EFFECTS[key].icon+' '+EFFECTS[key].name));el.appendChild(textNode('p',EFFECTS[key].desc));list.appendChild(el);});card.appendChild(list);
+    item.effects.forEach(key=>{const el=textNode('li');el.appendChild(textNode('b',EFFECTS[key].icon+' '+EFFECTS[key].name));el.appendChild(textNode('p',battleEffectDescription(key,EFFECTS[key].desc)));list.appendChild(el);});card.appendChild(list);
   }else card.appendChild(textNode('p',ARMOR_SETS.find(set=>set.id===item.set).desc,'effect'));
   if(item.curse){const cost=textNode('section','','stock-curse');cost.appendChild(textNode('h4','Cost while equipped'));cost.appendChild(textNode('b',curseOf(item).name));cost.appendChild(textNode('p',curseOf(item).desc));if(item.curse==='hunger')cost.appendChild(textNode('p','Cost now: '+hungerCost(item)+' gold per weapon attack or damaging skill.'));card.appendChild(cost);}
   const stock=s.phase==='camp'?s.camp.stock:s.stock;
@@ -97,7 +119,9 @@ function renderCamp(){
   if(view==='center'){
     offer(s.camp.rested?'Rest - '+restCost()+'g':'First rest - free','Recover 75% maximum HP, clear ailments and refresh both skills. Healing bonuses and curses apply.',restCamp,s.gold<restCost()||(s.hp>=maxHp()&&s.cooldowns.every(n=>n===0)));
 
-  }else if(view==='shop')renderStock(s.camp.stock);
+  }else if(view==='shop'){
+    renderStock(s.camp.stock);
+  }
   else if(view==='travelers'){
     if(s.camp.conversation)renderCampConversation();
     else for(const who of s.camp.npcs){const npc=CAMP_NPCS[who],card=textNode('article','','choice traveler-card');card.appendChild(textNode('h3',npc.name));card.appendChild(textNode('p',npc.buffName,'effect'));card.appendChild(textNode('small',s.camp.talked.includes(who)?'Gift received. You can still talk.':'A conversation, a story, and a little help.'));btn(s.camp.talked.includes(who)?'Talk again':'Talk',()=>beginCampDialogue(who),false,false,card);$('choices').appendChild(card);}

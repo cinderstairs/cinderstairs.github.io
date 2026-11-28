@@ -60,3 +60,4 @@ header .tag{flex-shrink:0}@media(max-width:1350px){header .tag{display:none}}.ca
 .music-track-row span{min-width:0;overflow-wrap:anywhere}
 .music-track-play{flex:0 0 auto;min-width:2.75rem;min-height:2.75rem;padding:.25rem}
 .music-track-play[aria-pressed="true"]{border-color:currentColor}
+.skill-card select,.choice select{display:block;max-width:100%;min-height:40px;width:100%;margin:4px 0}

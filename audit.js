@@ -1,9 +1,9 @@
 'use strict';
-const RUN_RULES='Normal runs can submit public bests. Upgraded runs use AP stats or one passive and keep personal records only. From depth 15, normal and upgraded runs earn AP from ordinary monsters, five-depth milestones and altars. Minibosses do not drop AP. Achievements also grant AP once. Daily runs have a fixed seed, separate records, no AP upgrades and no public scores. Three of 30 challenges rotate each UTC day. Each allows one attempt and awards 5 AP on completion. Cosmetics never change eligibility.';
+const RUN_RULES='Normal runs can submit public bests. Upgraded runs use AP stats or one passive and keep personal records only. From depth 15, normal and upgraded runs earn AP from ordinary monsters, five-depth milestones and altars. Minibosses can drop AP after depth 15. Achievements also grant AP once. Daily runs have a fixed seed, separate records, no AP upgrades and no public scores. Three of 30 challenges rotate each UTC day. Each allows one attempt and awards 5 AP on completion. Cosmetics never change eligibility.';
 let pendingAbandonId=null;
 function renderRunRules(){
  const key=s.mode==='daily'?'Daily: three rotating challenges each UTC day, one attempt and 5 AP per challenge. No AP upgrades or public scores.':s.abyssBoost?'Upgraded: AP abilities are locked for this run. Personal records only.':'Normal: original combat rules. Public bests are eligible when sharing is enabled.';
- $('runRules').textContent=tr(key)+' '+tr(RUN_RULES);
+ $('runRules').textContent=usesSynergy()?tr(echoLine('Synergy combat rules. This run only counts toward personal records.','戰鬥協同規則：本趟只計個人紀錄。')):usesCombatTrial()?tr(echoLine('Local combat trial. No public scores.','本機戰鬥試作。成績不會提交至公開排行。'))+' '+tr(RUN_RULES):tr(key)+' '+tr(RUN_RULES);
  $('bossWarning').hidden=!(s.phase==='explore'&&!s.routePending&&(s.depth+1)%10===5);$('bossWarning').textContent=tr('A miniboss waits on the next depth. Potions outside combat do not spend a turn. Check HP, equipment and skill cooldowns before entering.');
 }
 function renderAbandonControls(root,q){
@@ -24,7 +24,7 @@ function renderDevControls(root){
  if(!DEV_MODE)return;
  const panel=textNode('section','','journey-card dev-controls');
  panel.append(textNode('h3',tr(echoLine('Developer tools','開發者工具'))),
-  textNode('p',tr(echoLine('Test progress is stored separately.','測試進度獨立保存。'))));
+  textNode('p',tr(echoLine('Test progress is stored separately. Starting a test run below enables the combat trial.','測試進度獨立保存。從下方開始測試會啟用戰鬥試作。'))));
  const field=textNode('label',tr(echoLine('Target depth','目標層數'))),depth=textNode('input');
  depth.type='number';depth.required=true;depth.min='1';depth.max='1000';depth.step='1';depth.value=String(Math.max(1,s.depth||15));field.appendChild(depth);panel.appendChild(field);
  const action=(en,zh,fn,disabled=false)=>btn(tr(echoLine(en,zh)),fn,false,disabled,panel);
@@ -32,12 +32,12 @@ function renderDevControls(root){
   const target=Number(depth.value);
   if(!Number.isInteger(target)||target<1||target>1000){depth.reportValidity();return;}
   if(s.mode==='daily')resumeNormal();
-  fresh(s.class);s.depth=target-1;explore();$('optionsModal').close();
+  const loadout=s.skillLoadout?.slice();fresh(s.class);if(loadout)s.skillLoadout=loadout;beginSynergyRun();s.depth=target-1;explore();$('optionsModal').close();
  });
  action('Add 100 AP','增加 100 AP',()=>{creditAP(100);commitRender();openOptions();});
  action('Add 500 gold','增加 500 金幣',()=>{addGold(500);commitRender();openOptions();});
  action('Refill HP, skills and supplies','補滿生命、重置技能並補給',()=>{
-  s.hp=maxHp();s.cooldowns=[0,0];clearAilments();
+  s.hp=maxHp();s.cooldowns=[0,0];if(usesSynergy())s.castGap=[0,0];clearAilments();
   for(const id of Object.keys(SUPPLIES))addSupply(id,3);
   commitRender();$('optionsModal').close();
  },s.phase==='dead');

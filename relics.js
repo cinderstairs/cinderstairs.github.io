@@ -165,7 +165,7 @@ function renderRelicChest(){
   for(const id of chest.offers){
     const [name,description]=ABYSS_RELICS[id];
     const card=textNode('article','','choice relic-choice');
-    card.append(textNode('h3',name),textNode('p',description));
+    card.append(textNode('h3',name),textNode('p',battleEffectDescription(id,description)));
     if(full){
       const replace=textNode('select');
       const prompt=textNode('option',tr(echoLine('Choose a relic to replace','選擇要換掉的遺物')));
@@ -195,7 +195,7 @@ function renderHeldRelics(){
   for(const id of held){
     const [name,description]=ABYSS_RELICS[id],row=textNode('li');
     const progress=id==='lens'?' · '+(s.relicPrecision||0)+'/3':'';
-    row.append(textNode('strong',tr(name)+progress),textNode('p',description));
+    row.append(textNode('strong',tr(name)+progress),textNode('p',battleEffectDescription(id,description)));
     list.appendChild(row);
   }
 }
@@ -240,7 +240,7 @@ function clearRelics(){
 function relicTriggered(id){log(ABYSS_RELICS[id][0]+' ✦');}
 function reduceLongestRelicCooldown(turns){
   const index=s.cooldowns[0]>=s.cooldowns[1]?0:1;
-  s.cooldowns[index]=Math.max(0,s.cooldowns[index]-turns);
+  return reduceCombatCooldown(index,turns)||(s.synergy?reduceCombatCooldown(1-index,turns):0);
 }
 function relicOnce(id){
   if(!s.relicCombat||!hasRelic(id)||s.relicCombat[id])return false;
@@ -256,11 +256,13 @@ function relicAction(action,index){
   const state=s.relicCombat;
   if(!state)return;
   if(action!=='attack')state.attacks=0;
-  if(action==='guard'&&s.cooldowns.some(n=>n>0)&&relicOnce('spool'))reduceLongestRelicCooldown(1);
+  if(action==='guard'&&s.cooldowns.some(n=>n>0)){
+    if(s.synergy){if(hasRelic('spool')&&!state.spool&&reduceLongestRelicCooldown(effectValue(1,2)))relicOnce('spool');}
+    else if(relicOnce('spool'))reduceLongestRelicCooldown(1);
+  }
   if(index>=0&&hasRelic('metronome')){
     if(state.lastSkill&&state.lastSkill!==index+1){
-      s.cooldowns[index]=Math.max(0,s.cooldowns[index]-1);
-      relicTriggered('metronome');
+      if(reduceCombatCooldown(index,1)||!s.synergy)relicTriggered('metronome');
     }
     state.lastSkill=index+1;
   }
@@ -276,23 +278,21 @@ function relicStrike(index,critical,riposte){
   if(index<0&&s.enemy.armor&&relicOnce('hook'))s.enemy.armor=false;
   if(!critical&&!s.nextCrit&&relicOnce('glint'))s.nextCrit=true;
   if(critical&&s.enemy.burn>0&&relicOnce('wick'))s.enemy.burn+=2;
-  if(riposte&&relicOnce('cadence'))heal(maxHp()*.04);
+  if(riposte&&relicOnce('cadence'))heal(maxHp()*effectValue(.04,.10));
   if(hasRelic('lens')){
     if(index>=0&&s.relicPrecision===3){
       const other=1-index;
-      s.cooldowns[other]=Math.max(0,s.cooldowns[other]-1);
-      s.relicPrecision=0;
-      relicTriggered('lens');
+      if(reduceCombatCooldown(other,1)||!s.synergy){s.relicPrecision=0;relicTriggered('lens');}
     }
     if(precisionDamage>1)s.relicPrecision=Math.min(3,(s.relicPrecision||0)+1);
   }
   if(index<0&&hasRelic('rasp')){
     state.attacks=1-(state.attacks||0);
-    if(!state.attacks){reduceLongestRelicCooldown(1);relicTriggered('rasp');}
+    if(!state.attacks){if(reduceLongestRelicCooldown(1)||!s.synergy)relicTriggered('rasp');else state.attacks=1;}
   }
   if(critical&&hasRelic('ruby')){
     state.crits=1-(state.crits||0);
-    if(!state.crits){heal(maxHp()*.05);relicTriggered('ruby');}
+    if(!state.crits){heal(maxHp()*effectValue(.05,.09));relicTriggered('ruby');}
   }
   if(state.veil){
     state.veil=0;
@@ -301,10 +301,15 @@ function relicStrike(index,critical,riposte){
   }
 }
 function relicVictory(enemy){
-  if(hasRelic('mercy')&&(enemy.bleed>0||enemy.burn>0||enemy.poisonTurns>0)){
-    heal(maxHp()*.03);relicTriggered('mercy');
+  const ailments=usesEffectBalance()?(enemy.defeatAilments??enemyDamageAilments(enemy)):Number(enemy.bleed>0||enemy.burn>0||enemy.poisonTurns>0);
+  if(hasRelic('mercy')&&ailments>0){
+    const healed=heal(maxHp()*effectValue(.03,ailments>1?.20:.15));
+    if(usesEffectBalance()){
+      log(echoLine('Mercy Blossom restored','歸息花恢復')+' '+healed+' HP');
+    }
+    relicTriggered('mercy');
   }
   if(hasRelic('clasp')&&s.cooldowns.every(n=>n>0)){
-    s.cooldowns=s.cooldowns.map(n=>n-1);relicTriggered('clasp');
+    const first=reduceCombatCooldown(0,1),second=reduceCombatCooldown(1,1);if(first||second)relicTriggered('clasp');
   }
 }
