@@ -10,7 +10,7 @@ function details(item){
 }
 function offer(title,description,fn,disabled=false,className=''){const card=textNode('div','','choice '+className);card.appendChild(textNode('p',description));btn(title,fn,false,disabled,card);$('choices').appendChild(card);}
 function render(){
-  $('updatesLink').href='updates.html?lang='+db.settings.language;
+  $('updatesLink').href='updates.html?v=0.18.0&lang='+db.settings.language;
   const c=CLASSES[s.class],st=stats();$('classTag').textContent=c.name.toUpperCase();$('heroName').textContent=c.hero;$('heroDesc').textContent=c.title;$('heroLore').textContent=c.lore;
   $('classes').replaceChildren();Object.entries(CLASSES).forEach(([key,value])=>{const b=btn(value.icon+' '+value.name,()=>switchClass(key),false,false,$('classes'));b.className=key===s.class?'selected':'';b.title='Switch to '+value.hero+'. Your current hero is saved.';});
   $('level').textContent='LEVEL '+s.level;$('xpText').textContent=s.xp+' / '+needXp()+' XP';$('xpBar').style.width=(s.xp/needXp()*100)+'%';$('healthText').textContent=Math.ceil(s.hp)+' / '+st.hp;$('hpBar').style.width=clamp(s.hp/st.hp*100,0,100)+'%';
@@ -21,8 +21,8 @@ function render(){
   $('depth').textContent='DEPTH '+String(Math.max(1,s.depth)).padStart(2,'0');$('best').textContent=c.name.toUpperCase()+' BEST '+Math.max(record().bestDepth,s.depth);$('kills').textContent=s.kills+' kills · '+s.miniKills+' minibosses';
   $('pots').textContent=s.potions;$('potion').disabled=!s.potions||s.hp>=st.hp||s.phase==='dead';$('slots').textContent=s.inventory.length+' / '+MAX_BAG;
   renderEquipment();renderQuests();renderSkills();renderGearTabs();renderHeldRelics();
-  $('log').replaceChildren();s.log.forEach(item=>{const p=textNode('p');p.append(textNode('span',String(item.d).padStart(2,'0')),document.createTextNode(item.t));$('log').appendChild(p);});
-  const badges=[...Object.entries(s.status).filter(([,n])=>n>0).map(([k,n])=>k+' '+n+' turns'),s.focus?'+60% riposte ready':'',s.shield?'Shield '+s.shield+' ('+s.shieldTurns+' enemy actions)':'',s.smoke?'Smoke: next attack evaded':'',s.nextCrit?'Next damaging action: guaranteed crit':''].filter(Boolean);
+  renderJournal();
+  const badges=[s.ailmentWard?qolText('Ailment ward ready','異常防護已就緒'):'',...Object.entries(s.itemBuffs||{}).filter(([,n])=>n>0).map(([key,n])=>tr(SUPPLIES[key==='cleanse'?'antidote':key]?.name||key)+' ×'+n),...Object.entries(s.status).filter(([,n])=>n>0).map(([k,n])=>k+' '+n+' turns'),s.focus?'+60% riposte ready':'',s.shield?'Shield '+s.shield+' ('+s.shieldTurns+' enemy actions)':'',s.smoke?'Smoke: next attack evaded':'',s.nextCrit?'Next damaging action: guaranteed crit':''].filter(Boolean);
   const trial=combatTrialState()||s.synergy;
   if(trial?.breach)badges.push(tr(echoLine('Next action: Basic attack breaks an active stance','下一次行動：普攻可破除現有架勢')));
   if(trial?.lastSkill!=null&&!trial.alternated&&!trial.swapped&&(!s.synergy||flowTechnique()))badges.push(tr(echoLine('Swap skills to shorten the previous skill’s cooldown once','交替施技可縮短上一項技能冷卻，本場一次')));
@@ -35,6 +35,7 @@ function render(){
   else if(s.relicChest)renderRelicChest();else if(s.exploration)renderExpedition();else if(routeReady())renderRoutes();else if(s.phase==='dead'){setEvent('YOUR DESCENT ENDS HERE',c.hero+' will return','Depth '+s.depth+' · '+s.kills+' kills · Level '+s.level+'. Her record is safe. Another journey awaits.');btn('Start a new '+c.name+' run',requestRestart,true);}
   else if(s.phase==='ready'){setEvent('FOUR HEROINES. FOUR STORIES.','Beyond the last light',c.lore);btn('Enter the dungeon [E]',explore,true);}
   else{setEvent(s.eventTag||'THE PATH CONTINUES',s.eventTitle||'Deeper into the dark',s.eventDesc||'There is always another door.');btn('Explore deeper [E]',explore,true);}
+  renderRecentLoot();
   $('language').value=db.settings.language;$('musicVolume').value=Math.round(db.settings.musicVolume*100);$('sfxVolume').value=Math.round(db.settings.sfxVolume*100);$('sound').textContent='♫ Sound '+(db.settings.audioEnabled?'on':'off');musicDirector.sync();translatePage();drawPortrait();renderExperience();syncCampChatter();
 }
 function renderEquipment(){
@@ -67,14 +68,29 @@ function renderSkills(){
     el.appendChild(textNode('span',s.cooldowns[index]?'Recharging: '+s.cooldowns[index]+' actions':'Ready','effect'));cards.appendChild(el);
   });
 }
+let lastCombatTap=null;
+function acceptCombatTap(action,event){
+  if(s.phase!=='fight'||!(event?.detail>0))return true;
+  const previous=lastCombatTap;
+  if(previous?.run===s&&previous.action===action&&event.timeStamp-previous.at<250)return false;
+  lastCombatTap={run:s,action,at:event.timeStamp};
+  return true;
+}
+function combatButton(label,action,primary=false,disabled=false){
+  const button=btn(label,()=>{},primary,disabled);
+  button.onclick=event=>{
+    if(button.disabled||!acceptCombatTap(action,event))return;
+    playActionSound('click');turn(action);
+  };
+  return button;
+}
 function renderFight(){
-  const e=s.enemy,intent=enemyIntent();setEvent(e.mini?'MINIBOSS ENCOUNTER':'MONSTER ENCOUNTER',e.name,'Lv.'+e.level+' · '+Math.ceil(e.hp)+' / '+e.max+' HP · '+e.atk+' ATK · '+e.speed+' SPEED'+' · '+tr(echoLine('Armor value','護甲值'))+': '+enemyGuard()+' ('+Math.round(enemyReduction()*100)+'%)'+(e.vulnerable>0?' · '+tr(echoLine('Exposed','破綻'))+' '+e.vulnerable:''));
+  const e=s.enemy;setEvent(e.mini?'MINIBOSS ENCOUNTER':'MONSTER ENCOUNTER',e.name,'Lv.'+e.level+' · '+Math.ceil(e.hp)+' / '+e.max+' HP · '+e.atk+' ATK · '+e.speed+' SPEED'+' · '+tr(echoLine('Armor value','護甲值'))+': '+enemyGuard()+' ('+Math.round(enemyReduction()*100)+'%)'+(e.vulnerable>0?' · '+tr(echoLine('Exposed','破綻'))+' '+e.vulnerable:''));
   $('enemyHealth').firstElementChild.style.width=clamp(e.hp/e.max*100,0,100)+'%';
-  $('intent').textContent='NEXT: '+intent[0]+' · ~'+Math.round(e.atk*intent[1]*(1+e.enrage))+' base damage before your defenses. '+intentHint(intent[2]);
   for(const [kind,turns]of [['bleed',e.bleed],['poison',e.poisonTurns],['burn',e.burn],['frost',e.freeze]])if(turns>0){const tag=textNode('span','','enemy-effect '+kind);tag.appendChild(effectSymbol(EFFECTS[kind]));tag.appendChild(document.createTextNode(kind+' · '+turns+(kind==='poison'?' turns / '+e.poison+' stacks':' turns')));$('enemyEffects').appendChild(tag);}
-  btn('⚔ Attack [A]',()=>turn('attack'),true);selectedSkills().forEach((skill,index)=>{const b=btn(skill.name+(s.cooldowns[index]?' ('+s.cooldowns[index]+')':index?' [F]':' [S]'),()=>turn('skill'+index),false,s.cooldowns[index]>0);b.title=skill.desc;});
-  btn('⛨ Guard [G]',()=>turn('guard')).title='Reduce attack damage by 80%, block new contact effects, bank +60% damage; counter heavy attacks.';
-  btn('Dodge '+Math.round(dodgeChance()*100)+'% [D]',()=>turn('dodge')).title='Success avoids the attack and its contact effects. Failure takes a normal hit. Existing ailments still tick.';
+  combatButton('⚔ Attack [A]','attack',true);selectedSkills().forEach((skill,index)=>{const b=combatButton(skill.name+(index?' [F]':' [S]')+(s.cooldowns[index]?' · '+tr('Cooldown')+' '+s.cooldowns[index]:''),'skill'+index,false,s.cooldowns[index]>0);b.title=skill.desc;});
+  combatButton('⛨ Guard [G]','guard').title='Reduce attack damage by 80%, block new contact effects, bank +60% damage; counter heavy attacks.';
+  combatButton('Dodge '+Math.round(dodgeChance()*100)+'% [D]','dodge').title='Success avoids the attack and its contact effects. Failure takes a normal hit. Existing ailments still tick.';
 }
 function sortedStock(stock,mode=db.settings.shopSort){
   return stock.map((item,index)=>({item,index})).sort((a,b)=>{
@@ -90,7 +106,7 @@ function shopOffer(item){
   const values=textNode('dl','','stock-stats');const row=(name,value)=>{values.appendChild(textNode('dt',name));values.appendChild(textNode('dd',String(value)));};
   row('Level',item.level);row('Price',buyPrice(item)+'g');
   if(item.kind==='weapon'){row('Weapon damage','+'+item.power);row('Compared with equipped',(item.power-equipped().power>=0?'+':'')+(item.power-equipped().power));row('Preferred',CLASSES[baseOf(item).owner].name);}else{row('Armor',item.slot);row('Set bonus',ARMOR_SETS.find(set=>set.id===item.set).name);}
-  card.appendChild(values);card.appendChild(textNode('p',equipmentDiff(item),'comparison'));
+  card.appendChild(values);card.appendChild(textNode('p',equipmentDiff(item),'comparison'));appendGearChanges(card,item);
   card.appendChild(textNode('h4',item.kind==='weapon'?'Weapon trait':'Armor'));
   card.appendChild(textNode('p',item.kind==='weapon'?baseOf(item).perk:statText(armorStats(item)),'stock-trait'));
   if(item.kind==='weapon'){
@@ -171,3 +187,155 @@ document.addEventListener('keydown',event=>{
   if(actions[key]){event.preventDefault();turn(actions[key]);}if(key==='h'){event.preventDefault();useSelectedSupply();}if(key==='e'){event.preventDefault();if(s.phase==='camp')leavePlace();else explore();}
 });
 
+
+function qolText(en,zh){
+  if(!Object.hasOwn(ZH,en))echoLine(en,zh);
+  return db.settings.language==='zh-Hant'?zh:en;
+}
+const journalNodes=new WeakMap();
+const combatFactors={
+  skill:['Skill and weapon modifiers','技能與武器修正'],critical:['Critical','暴擊'],riposte:['Riposte','蓄勢'],
+  execute:['Execute','斬殺'],cap:['Capped combined multiplier','合併倍率上限'],crystal:['Focus crystal','專注水晶'],
+  armor:['After enemy armor','計入敵方護甲'],exposed:['Exposed','破綻'],hunger:['Gold hunger','金幣飢渴'],
+  weakened:['Weakened','虛弱'],precision:['Precision Strike','精準打擊'],roll:['Damage roll','本次傷害浮動'],
+  ailmentGuard:['Bleed and poison','流血與中毒'],defense:['After defense','計入自身防禦'],
+  sanctuary:['Hearthkeeper','守火者'],frail:['Frail curse','脆弱詛咒'],guard:['Guard','格擋'],
+  iron:['Ironbark tonic','鐵木藥劑'],chill:['Chill','霜寒'],oathglass:['Oathglass','誓玻詛咒'],enrage:['Enrage','狂怒']
+};
+function readCombatDetail(row){
+  const detail=row?.combat;
+  if(!detail||typeof detail.action!=='string'||detail.action.length>200||
+    !Number.isInteger(detail.rows)||detail.rows<1||detail.rows>60||
+    !Array.isArray(detail.events)||detail.events.length>COMBAT_DETAIL_LIMIT+3)return null;
+  if(detail.events.some(e=>!e||typeof e.kind!=='string'||typeof e.label!=='string'||
+    e.label.length>1000||!Array.isArray(e.values)||e.values.length>5||
+    e.values.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)))return null;
+  return detail;
+}
+function combatDetailText(event){
+  const {kind,label,values:[a,b]}=event;
+  const pct=n=>Math.round(n*10000)/100+'%';
+  const named=tr(label);
+  switch(kind){
+    case 'note':
+      if(/ deals \d+ damage\.$| uses .+ for \d+\.$|^Shield absorbs |^Potion restores /.test(label))return '';
+      return named;
+    case 'base':return qolText('Base weapon damage','基礎武器傷害')+' '+a;
+    case 'incomingFactor':
+    case 'factor':{
+      const names=Object.hasOwn(combatFactors,label)?combatFactors[label]:null;
+      return names?qolText(...names)+' '+pct(a):'';
+    }
+    case 'hit':return named+' · '+qolText('Damage dealt','有效傷害')+' '+a+(a<b?' / '+b+' '+qolText('rolled','結算值'):'');
+    case 'hurt':return (named?named+' · ':'')+qolText('HP lost','實際失去生命')+' '+a;
+    case 'heal':return (named?named+' · ':'')+qolText('HP restored','實際回復生命')+' '+a+(a<b?' / '+b+' '+qolText('available','可治療量'):'');
+    case 'shield':return qolText('Shield after application','套用後護盾')+' '+a+' · '+qolText('Enemy actions left','剩餘敵方行動')+' '+b;
+    case 'shieldEnd':return qolText('Shield at action end','行動結束時護盾')+' '+a+' · '+qolText('Enemy actions left','剩餘敵方行動')+' '+b;
+    case 'absorb':return qolText('Shield absorbed','護盾吸收')+' '+a;
+    case 'response':return named+' · '+qolText('Base','基礎值')+' '+a+' · '+qolText('Before shields','扣除護盾前')+' '+b;
+    case 'cooldown':return named+' · '+qolText('Cooldown','冷卻')+' '+a+' → '+b;
+    case 'cooldownCut':return named+' · '+qolText('Extra cooldown reduction','額外縮短冷卻')+' '+a;
+    case 'component':return qolText('Lightning before Precision Strike','精準打擊修正前的雷擊傷害')+' '+a;
+    default:return '';
+  }
+}
+function renderJournal(){
+  const nodes=[];
+  for(let index=0;index<s.log.length;index++){
+    const row=s.log[index], detail=readCombatDetail(row), cached=journalNodes.get(row);
+    if(cached?.language===db.settings.language)nodes.push(cached.node);
+    else{
+      let node;
+      const depth=String(row.d).padStart(2,'0');
+      if(detail){
+        node=textNode('details','','turn-detail');
+        const summary=[depth+' · '+tr(detail.action)];
+        for(const [kind,en,zh] of [['hit','Dealt','造成'],['hurt','Lost HP','失去生命'],['absorb','Absorbed','吸收'],['heal','Healed','回復'],['cooldownCut','Extra cooldown reduction','額外縮短冷卻']]){
+          const total=detail.events.filter(e=>e.kind===kind).reduce((n,e)=>n+e.values[0],0);
+          if(total>0)summary.push(qolText(en,zh)+' '+total);
+        }
+        node.appendChild(textNode('summary',summary.join(' · ')));
+        const list=textNode('ul');
+        for(const event of detail.events){
+          const line=combatDetailText(event);
+          if(line)list.appendChild(textNode('li',line));
+        }
+        node.appendChild(list);
+      }else{
+        node=textNode('p');node.append(textNode('span',depth),document.createTextNode(row.t));
+      }
+      journalNodes.set(row,{node,language:db.settings.language});
+      nodes.push(node);
+    }
+    if(detail)index+=detail.rows-1;
+  }
+  const root=$('log');
+  const existing=Array.from(root.children);
+  if(nodes.length!==existing.length||nodes.some((node,index)=>existing[index]!==node))root.replaceChildren(...nodes);
+}
+function gearEffects(item){
+  if(!item)return new Map();
+  const effects=new Map();
+  if(item.kind==='weapon'){
+    const base=baseOf(item);
+    effects.set('base:'+base.id,[base.name,base.perk]);
+    for(const id of item.effects)effects.set('effect:'+id,[EFFECTS[id].name,battleEffectDescription(id,EFFECTS[id].desc)]);
+  }
+  const gift=giftOf(item),curse=curseOf(item);
+  if(gift)effects.set('gift:'+item.gift,[gift.name,gift.desc]);
+  if(curse)effects.set('curse:'+item.curse,[curse.name,curse.desc]);
+  return effects;
+}
+function appendGearChanges(parent,item){
+  const worn=wearing(),current=item.kind==='weapon'?equipped():worn.find(a=>a.slot===item.slot);
+  const before=gearEffects(current),after=gearEffects(item);
+  if(item.kind==='armor'){
+    const replacement=[...worn.filter(a=>a.slot!==item.slot),item];
+    for(const set of ARMOR_SETS){
+      if(worn.filter(a=>a.set===set.id).length===3)before.set('set:'+set.id,[set.name,set.desc]);
+      if(replacement.filter(a=>a.set===set.id).length===3)after.set('set:'+set.id,[set.name,set.desc]);
+    }
+  }
+  const list=textNode('ul','','gear-changes');
+  for(const [effects,other,prefix] of [[after,before,qolText('Gain','取得')],[before,after,qolText('Lose','失去')]]){
+    for(const [id,[name,desc]] of effects)if(!other.has(id))list.appendChild(textNode('li',prefix+' · '+tr(name)+' · '+tr(desc)));
+  }
+  if(list.children.length)parent.appendChild(list);
+}
+function renderRecentLoot(){
+  const root=$('recentLoot');
+  root.replaceChildren();
+  root.hidden=true;
+  if(!canManage()||!Array.isArray(s.recentLoot))return;
+  for(const row of s.recentLoot.slice(0,5)){
+    if(!row||typeof row!=='object')continue;
+    const item=s.inventory.find(entry=>entry.id===row.id);
+    const converted=typeof row.name==='string'&&Number.isSafeInteger(row.gold)&&row.gold>0;
+    if(!converted&&(!item||isWorn(item)))continue;
+    root.hidden=false;
+    const card=textNode('article','','loot-card');
+    const dismiss=()=>{
+      s.recentLoot=s.recentLoot.filter(entry=>entry!==row);commitRender();
+    };
+    if(converted){
+      card.appendChild(textNode('p',qolText('Backpack full','背包已滿')+' · '+tr(row.name)+' → '+row.gold+' '+qolText('gold','金幣')));
+      btn(qolText('Dismiss','略過'),dismiss,false,false,card);
+    }else{
+      card.appendChild(gearHeading('h3',item));
+      card.appendChild(textNode('p',tr(item.kind==='weapon'?'Weapon':'Armor')+' · Lv.'+item.level+' · '+equipmentDiff(item)));
+      const effects=gearEffects(item);
+      const names=[...effects.entries()].filter(([id])=>!id.startsWith('base:')).map(([,row])=>tr(row[0]));
+      if(names.length)card.appendChild(textNode('p',names.join(' · '),'effect'));
+      const comparison=textNode('details');
+      comparison.appendChild(textNode('summary',qolText('Compare with equipped gear','與已裝備物品比較')));
+      comparison.appendChild(textNode('p',tr(details(item))));
+      appendGearChanges(comparison,item);
+      card.appendChild(comparison);
+      const actions=textNode('div','','loot-actions');
+      if(canManage())btn(tr('Equip'),()=>equipItem(item.id),false,false,actions);
+      btn(qolText('Keep in backpack','放在背包'),dismiss,false,false,actions);
+      card.appendChild(actions);
+    }
+    root.appendChild(card);
+  }
+}

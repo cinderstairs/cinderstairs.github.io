@@ -5,15 +5,15 @@ let experienceReady=false,importCandidate=null,importReadId=0;
 const CLASS_GUIDES={warrior:['Steady counterattacker','Guard heavy attacks, then spend the riposte on Cleave.','Lower speed; plan around skill recovery.'],archer:['Control and precision','Snaring Volley cancels an enemy action; Pierce breaks armor.','Less armor; avoid trading repeated hits.'],mage:['Burn and protection','Alternate burning magic with frost shields.','Save a defensive skill for dangerous intentions.'],assassin:['Critical timing','Smoke evades a hit and sets up a guaranteed critical.','Low durability; a failed dodge can be costly.']};
 const TUTORIAL=[
  ['Welcome to Cinderstairs','Choose a heroine, then select Enter the dungeon.'],
- ['Read the next move','Check the enemy intent above the buttons. Select Attack or press A to take your turn.'],
+ ['Read the next move','Check the next move and your status above the controls. Open an action in the adventure log to see how it resolved.'],
  ['Try a skill','Select either skill or press S or F. Other combat turns shorten its cooldown.'],
  ['Guard with a purpose','Against a heavy attack, select Guard or press G to reduce damage by 80% and counter.'],
  ['A calculated dodge','Select Dodge or press D. Check the chance first. A successful dodge avoids the hit.'],
  ['Keep moving','Heal before exploring if HP is low. A miniboss waits at depth 5 and a camp at depth 10.'],
- ['Make your build','Open Equipment or press O. Compare the new item with what you wear, then select Equip.']
+ ['Make your build','New gear can be compared and equipped after battle. Open Equipment or press O to find it later.']
 ];
 const ACHIEVEMENTS=[['first','First light','Win your first fight.',()=>s.kills>=1],['counter','Hold the line','Guard three enemy actions in one run.',()=>s.metrics?.guards>=3],['evade','Untouchable','Successfully evade three attacks in one run.',()=>s.dodges>=3],['guardian','Guardian breaker','Defeat a miniboss.',()=>s.miniKills>=1],['camp','A place by the fire','Reach the camp at depth 10.',()=>s.depth>=10],['set','A complete story','Wear three pieces of one armor set.',()=>fullSets().length>0],['depth','Into the hollow','Reach depth 30.',()=>s.depth>=30]];
-function commitRender(){save();render();}
+function commitRender(){endCombatDetail();save();render();}
 function visibleInventory(){
  const controls=$('bagControls');controls.replaceChildren();
  const filter=textNode('select');filter.setAttribute?.('aria-label',tr('Filter equipment'));
@@ -74,11 +74,11 @@ function renderExperience(){
  $('modeBadge').textContent=s.mode==='daily'?tr('Daily challenge')+' · '+s.dailyDate+' · '+tr(DAILY_CHALLENGES[s.modifier][0]):tr('Endless mode');
  $('modeText').textContent=tr(s.mode==='daily'?'Daily challenge':'Endless mode');
  const guide=$('classGuide');guide.replaceChildren();CLASS_GUIDES[s.class].forEach(line=>guide.appendChild(textNode('p',tr(line))));
- $('combatVitals').textContent=tr('Health')+' '+Math.ceil(s.hp)+' / '+maxHp()+' · '+tr('Items')+' '+Object.keys(SUPPLIES).reduce((n,id)=>n+supplyCount(id),0);
+ $('combatVitals').textContent=tr('Health')+' '+Math.ceil(s.hp)+' / '+maxHp();
  if(s.phase==='fight'){
-  const e=s.enemy,[,multiplier,kind]=enemyIntent();const damage=Math.max(1,Math.round(e.atk*multiplier*(1-defenseReduction())*(hasGift('sanctuary')?.92:1)*(s.itemBuffs?.iron>0?.75:1)*(e.chill>0?.88:1)*(1+armorCurseCount('oathglass')*.1)*(equipped().curse==='frail'?1.4:1)*(1+e.enrage)));
-  $('decisionHint').textContent=tr('Hit estimate before shields')+' ~'+damage+' · '+tr('Guard')+' ~'+Math.max(1,Math.round(damage*.2))+' · '+tr('Dodge')+' '+Math.round(dodgeChance()*100)+'%. '+tr(intentHint(kind));
- }else $('decisionHint').textContent='';
+  const e=s.enemy,[move,multiplier,kind]=enemyIntent();const damage=Math.max(1,Math.round(e.atk*multiplier*(1-defenseReduction())*(hasGift('sanctuary')?effectValue(.92,.88):1)*(s.itemBuffs?.iron>0?.75:1)*(e.chill>0?.88:1)*(1+armorCurseCount('oathglass')*.1)*(equipped().curse==='frail'?1.4:1)*(1+e.enrage)));
+  $('intent').textContent=tr('Next move')+' · '+tr(move)+' · '+(e.freeze>0&&!s.synergy?.froze?tr('Canceled by freeze'):tr('Hit estimate before shields')+' ~'+damage)+' · '+tr(intentHint(kind));
+ }
  $('quickPotion').disabled=$('potion').disabled;$('quickPotion').textContent=tr('Drink potion')+' · '+s.potions;
  $('dungeonPanel').className='panel dungeon'+(s.enemy?.mini?' miniboss':'');
  if(s.phase==='dead')renderRunSummary();else $('runSummary').hidden=true;renderRetention();renderForge();renderLegacies();

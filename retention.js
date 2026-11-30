@@ -71,7 +71,7 @@ function renderRetention(){
  const story=$('storyMilestones');story.replaceChildren();for(const index of db.experience.stories[s.class]||[]){story.appendChild(textNode('h4',tr(STORY_CHAPTERS[s.class][index][0])));story.appendChild(textNode('p',tr(STORY_CHAPTERS[s.class][index][1])));}
  $('storyNotice').hidden=!s.storyNotice;$('storyNotice').textContent=s.storyNotice?tr('Story discovered')+': '+tr(s.storyNotice):'';
  const objective=$('dailyProgress');objective.hidden=s.mode!=='daily';if(s.mode==='daily'){const daily=dailyObjective();objective.textContent=(s.dailyComplete?'✓ ':'')+tr(daily.label)+' · '+daily.current+'/'+daily.target+(s.dailyComplete?' · '+tr('Cosmetic unlocked'):'');}
- 
+
 }
 function renderLoadoutChoices(){
  const root=$('loadoutInventory');root.replaceChildren();root.appendChild(textNode('h3',tr('Choose equipment')));
@@ -80,7 +80,7 @@ function renderLoadoutChoices(){
 }
 function gearCard(item,manage=false){
  const card=textNode('article','','item'+(isWorn(item)?' active':''));card.appendChild(gearHeading('h4',item));card.appendChild(textNode('p',tr(details(item))));
- if(isWorn(item))card.appendChild(textNode('b',tr('✓ EQUIPPED')));else if(manage){card.appendChild(textNode('p',equipmentDiff(item),'comparison'));btn(tr('Equip'),()=>equipItem(item.id),false,!canManage(),card);btn(tr('Sell')+' '+sellPrice(item)+'g',()=>sellItem(item.id),false,!canManage(),card);}
+ if(isWorn(item))card.appendChild(textNode('b',tr('✓ EQUIPPED')));else if(manage){card.appendChild(textNode('p',equipmentDiff(item),'comparison'));appendGearChanges(card,item);btn(tr('Equip'),()=>equipItem(item.id),false,!canManage(),card);btn(tr('Sell')+' '+sellPrice(item)+'g',()=>sellItem(item.id),false,!canManage(),card);}
  return card;
 }
 function honorDetail(id,r=s.summary||s){const value={counter:r.guards??s.metrics?.guards??0,evade:r.dodges??s.dodges,guardian:r.miniKills,depth:r.depth}[id];return tr(ACHIEVEMENTS.find(a=>a[0]===id)[1])+(value===undefined?'':' ×'+value);}

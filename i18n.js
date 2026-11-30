@@ -259,6 +259,12 @@ Object.assign(ZH,{
  'Against a heavy attack, select Guard or press G to reduce damage by 80% and counter.':'看到敵人預告重擊時，點「防禦」或按 G，減傷 80% 並反擊。',
  'Select Dodge or press D. Check the chance first. A successful dodge avoids the hit.':'先看成功率，再點「閃避」或按 D。閃避成功會躲過這次攻擊。',
  'Heal before exploring if HP is low. A miniboss waits at depth 5 and a camp at depth 10.':'生命偏低時，先喝藥水再探索。第 5 層有小頭目，第 10 層有營地。',
- 'Open Equipment or press O. Compare the new item with what you wear, then select Equip.':'開啟裝備欄或按 O。比較新舊裝備後，按「裝備」穿上新品。'
+ 'New gear can be compared and equipped after battle. Open Equipment or press O to find it later.':'戰鬥結束後，可直接比較和換上新裝備。稍後也可開啟裝備欄或按 O 查找。'
 });
 translationsDirty=true;
+
+Object.assign(ZH,{
+ 'Item details':'道具說明','Recent loot':'新取得的裝備','Cooldown':'冷卻','Next move':'下一招',
+ 'Canceled by freeze':'受冰凍取消',
+ 'Check the next move and your status above the controls. Open an action in the adventure log to see how it resolved.':'在按鈕上方查看敵方下一招和角色狀態。可展開冒險日誌中的個別行動查看結算。'
+});

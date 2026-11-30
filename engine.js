@@ -4,7 +4,34 @@ const uid=prefix=>prefix+'-'+Date.now().toString(36)+'-'+(++serial).toString(36)
 function emptyRecord(){return {runs:0,deaths:0,bestDepth:0,bestKills:0,bestLevel:1,totalKills:0,totalGold:0,quests:0,lastRun:null};}
 function emptyDb(){return {version:3,activeClass:'warrior',runs:{},records:Object.fromEntries(Object.keys(CLASSES).map(c=>[c,emptyRecord()])),legacyBest:0,settings:{language:'zh-Hant',shopSort:'recommended',musicVolume:.3,sfxVolume:.55,gearOpen:false,gearTab:'equipment'}};}
 function record(){return s.mode==='daily'?db.challenges.records[s.class]:db.records[s.class];}
-function log(text){s.log.unshift({t:text,d:s.depth});s.log=s.log.slice(0,60);}
+const COMBAT_DETAIL_LIMIT=80;
+let combatDetail=null;
+function log(text){
+  s.log.unshift({t:text,d:s.depth});s.log=s.log.slice(0,60);
+  if(combatDetail?.run===s){combatDetail.rows++;combatEvent('note',text);}
+}
+function combatEvent(kind,label,...values){
+  if(combatDetail?.run===s&&combatDetail.events.length<COMBAT_DETAIL_LIMIT)combatDetail.events.push({kind,label,values});
+}
+function beginCombatDetail(action){
+  combatDetail={run:s,action,events:[],rows:0,cooldowns:s.cooldowns.slice(),shield:[s.shield,s.shieldTurns]};
+}
+function endCombatDetail(){
+  const detail=combatDetail;
+  if(!detail)return;
+  combatDetail=null;
+  if(detail.run!==s)return;
+  const {action,events,rows,cooldowns,shield}=detail;
+  if(shield[0]!==s.shield||shield[1]!==s.shieldTurns)events.push({kind:'shieldEnd',label:'',values:[s.shield,s.shieldTurns]});
+  s.cooldowns.forEach((n,i)=>{if(n!==cooldowns[i])events.push({kind:'cooldown',label:selectedSkills()[i].name,values:[cooldowns[i],n]});});
+  if(!rows)log(action);
+  s.log[0].combat={action,events,rows:Math.max(1,Math.min(60,rows))};
+}
+function applyShield(amount,turns){
+  const changed=amount>s.shield||turns!==s.shieldTurns;
+  s.shield=Math.max(s.shield,amount);s.shieldTurns=turns;
+  if(changed)combatEvent('shield','',s.shield,s.shieldTurns);
+}
 function save(){
   if(!s||!db)return false;if(s.mode==='daily')db.challenges.run=s;else{db.activeClass=s.class;db.runs[s.class]=s;}
   ensureMarket();if(typeof updateRetention==='function')updateRetention();
@@ -143,6 +170,7 @@ function reduceCombatCooldown(index,amount){
   if(state)amount=Math.max(0,Math.min(amount,2-state.extra[index],3-state.extra[0]-state.extra[1],s.cooldowns[index]-s.castGap[index]));
   const used=Math.min(amount,s.cooldowns[index]);
   s.cooldowns[index]-=used;
+  if(used>0)combatEvent('cooldownCut',selectedSkills()[index].name,used);
   if(state)state.extra[index]+=used;
   return used;
 }
@@ -179,22 +207,23 @@ function maxHp(){return stats().hp;}function attack(){return stats().dmg;}functi
 function defenseReduction(){const def=stats().def;return Math.min(.68,def/(def+70));}
 function dodgeChance(){return clamp(.2+stats().speed*.008-(s.enemy?.speed||0)*.0015+(s.itemBuffs?.smoke>0?.2:0),.15,.8);}
 function needXp(){return 34+(s.level-1)*23;}
-function heal(amount){const boost=(1+stats().healing)*(equipped().curse==='hollow'?.5:1),gain=Math.max(0,Math.min(maxHp()-s.hp,Math.round(amount*boost)));s.hp+=gain;if(gain)feedback('heal',gain,'Healing');return gain;}
+function heal(amount,label=''){const boost=(1+stats().healing)*(equipped().curse==='hollow'?.5:1),gain=Math.max(0,Math.min(maxHp()-s.hp,Math.round(amount*boost)));s.hp+=gain;combatEvent('heal',label,gain,Math.max(0,Math.round(amount*boost)));if(gain)feedback('heal',gain,'Healing');return gain;}
 function addGold(amount){s.gold+=amount;s.earned+=amount;record().totalGold+=amount;}
 function canManage(){return !['fight','dead'].includes(s.phase);}
 function isWorn(item){return item.id===s.equipped||Object.values(s.armor).includes(item.id);}
-function equipItem(id){if(!canManage())return;const item=s.inventory.find(w=>w.id===id);if(!item)return;if(item.kind==='armor')s.armor[item.slot]=id;else s.equipped=id;s.hp=Math.min(s.hp,maxHp());log('Equipped '+item.name+'.');playActionSound('equip');commitRender();}
+function equipItem(id){if(!canManage())return;const item=s.inventory.find(w=>w.id===id);if(!item)return;if(item.kind==='armor')s.armor[item.slot]=id;else s.equipped=id;if(Array.isArray(s.recentLoot))s.recentLoot=s.recentLoot.filter(row=>row?.id!==id);s.hp=Math.min(s.hp,maxHp());log('Equipped '+item.name+'.');playActionSound('equip');commitRender();}
 function unequipArmor(slot){if(!canManage()||!ARMOR_SLOTS.includes(slot))return;s.armor[slot]=null;s.hp=Math.min(s.hp,maxHp());playActionSound('equip');commitRender();}
-function sellItem(id){if(!canManage())return;const item=s.inventory.find(w=>w.id===id);if(!item||isWorn(item))return;addGold(sellPrice(item));s.inventory=s.inventory.filter(w=>w.id!==id);playActionSound('sell');commitRender();}
+function sellItem(id){if(!canManage())return;const item=s.inventory.find(w=>w.id===id);if(!item||isWorn(item))return;addGold(sellPrice(item));s.inventory=s.inventory.filter(w=>w.id!==id);if(Array.isArray(s.recentLoot))s.recentLoot=s.recentLoot.filter(row=>row?.id!==id);playActionSound('sell');commitRender();}
 function sellPrice(item){return item.kind==='armor'?10+item.level*5:8+item.level*4+item.effects.length*8+(item.curse?10:0);}
 function price(amount){return Math.max(1,Math.round(amount*(1-clamp(s.reputation*.025,-.1,.25))));}
 function buyPrice(item){return price(sellPrice(item)*(item.curse?2.1:2.3));}
 function potionPrice(){return price(18+Math.floor(s.depth/10)*3);}
 function attitude(){return s.reputation<0?'Wary: prices are higher':s.reputation>=8?'Honored: the camp welcomes you':s.reputation>=3?'Trusted: friends by the fire':'Traveler: a place by the fire';}
-function giveItem(item,count=true){playActionSound('loot');if(count)s.finds++;if(s.inventory.length<MAX_BAG){s.inventory.push(item);log('Recovered '+item.name+' (Lv.'+item.level+').');}else{addGold(sellPrice(item));log('Backpack full: '+item.name+' exchanged for '+sellPrice(item)+' gold.');}}
+function queueLoot(row){s.recentLoot=[row,...(Array.isArray(s.recentLoot)?s.recentLoot:[])].slice(0,5);}
+function giveItem(item,count=true){playActionSound('loot');if(count)s.finds++;if(s.inventory.length<MAX_BAG){s.inventory.push(item);queueLoot({id:item.id});log('Recovered '+item.name+' (Lv.'+item.level+').');}else{const gold=sellPrice(item);addGold(gold);queueLoot({name:item.name,gold});log('Backpack full: '+item.name+' exchanged for '+sellPrice(item)+' gold.');}}
 function loot(){const level=Math.max(1,s.level+rand(0,1));giveItem(gameRandom()<.4?armor(level):weapon(level,gameRandom()<.8?pick(Object.keys(EFFECTS)):null));}
 function makeStock(cursed=false){if(cursed)return Object.keys(CURSES).map(curse=>weapon(s.level+3,pick(Object.keys(EFFECTS)),true,null,curse));return [weapon(s.level+1,pick(Object.keys(EFFECTS)),false,pick(WEAPONS.filter(w=>w.owner===s.class)).id),armor(s.level+1),weapon(s.level+rand(0,1),pick(Object.keys(EFFECTS))),armor(s.level+1)];}
-function buy(index){if(!['camp','shop','trader'].includes(s.phase))return;const stock=s.phase==='camp'?s.camp.stock:s.stock,item=stock[index];if(!item||s.inventory.length>=MAX_BAG||s.gold<buyPrice(item))return;s.gold-=buyPrice(item);s.inventory.push(item);stock.splice(index,1);log('Bought '+item.name+'.');playActionSound('buy');commitRender();}
+function buy(index){if(!['camp','shop','trader'].includes(s.phase))return;const stock=s.phase==='camp'?s.camp.stock:s.stock,item=stock[index];if(!item||s.inventory.length>=MAX_BAG||s.gold<buyPrice(item))return;s.gold-=buyPrice(item);s.inventory.push(item);stock.splice(index,1);queueLoot({id:item.id});log('Bought '+item.name+'.');playActionSound('buy');commitRender();}
 function buyPotion(){if(!['camp','shop','trader'].includes(s.phase)||s.gold<potionPrice())return;s.gold-=potionPrice();s.potions++;playActionSound('buy');commitRender();}
 function nextEvent(){if(!s.eventBag.length){s.eventBag=['fight','fight','fight','fight','shop','trader','npc','npc','treasure','shrine'];for(let i=s.eventBag.length-1;i>0;i--){const j=rand(0,i);[s.eventBag[i],s.eventBag[j]]=[s.eventBag[j],s.eventBag[i]];}}return s.eventBag.pop();}
 function usesOriginalDailyRoster(run=s){return run.mode==='daily'&&run.dailyRosterRevision!==1;}
@@ -296,8 +325,8 @@ function intentHint(kind){return {heavy:'Guard reduces damage and counters.',poi
 function effectFx(type,label=''){return paintCombatEffect(type,label);}
 function popup(text){const f=$('float');f.textContent=text;f.style.animation='none';void f.offsetWidth;f.style.animation='float 1s forwards';}
 function checkDeath(){if(s.hp>0||tryEmberRevival())return false;s.hp=0;s.phase='dead';log('Your journey ends at depth '+s.depth+'.');finishRun('death');playActionSound('death');return true;}
-function takeDamage(amount,label=null){const actual=Math.min(s.hp,Math.max(0,Math.round(amount)));s.hp-=actual;if(actual>0){s.lastDamage=label||s.enemy?.name||'The dungeon prevailed.';feedback('hurt',actual,s.lastDamage);}if(actual>0)playActionSound('hurt');if(label)log(label+' deals '+actual+' damage.');return checkDeath();}
-function hitEnemy(amount,label){const dealt=Math.min(s.enemy.hp,Math.max(0,Math.round(amount)));if(usesEffectBalance()&&dealt>0&&dealt===s.enemy.hp)s.enemy.defeatAilments=enemyDamageAilments(s.enemy);s.enemy.hp-=dealt;feedback(label.startsWith('Critical')?'critical':'hit',dealt,label);log(label+' deals '+dealt+' damage.');return dealt;}
+function takeDamage(amount,label=null){const actual=Math.min(s.hp,Math.max(0,Math.round(amount)));s.hp-=actual;combatEvent('hurt',label||'',actual);if(actual>0){s.lastDamage=label||s.enemy?.name||'The dungeon prevailed.';feedback('hurt',actual,s.lastDamage);}if(actual>0)playActionSound('hurt');if(label)log(label+' deals '+actual+' damage.');return checkDeath();}
+function hitEnemy(amount,label){const dealt=Math.min(s.enemy.hp,Math.max(0,Math.round(amount)));if(usesEffectBalance()&&dealt>0&&dealt===s.enemy.hp)s.enemy.defeatAilments=enemyDamageAilments(s.enemy);s.enemy.hp-=dealt;combatEvent('hit',label,dealt,Math.max(0,Math.round(amount)));feedback(label.startsWith('Critical')?'critical':'hit',dealt,label);log(label+' deals '+dealt+' damage.');return dealt;}
 function tickPlayerStatus(){for(const kind of ['poison','burn','bleed'])if(s.status[kind]>0){s.status[kind]--;effectFx(kind);if(takeDamage(Math.ceil(maxHp()*(kind==='burn'?.03:.025)),kind))return true;}for(const kind of ['weaken','slow'])if(s.status[kind]>0)s.status[kind]--;return false;}
 function applyEnemyEffects(){
   const e=s.enemy;
@@ -312,6 +341,8 @@ function turn(action){
   if(action==='skill')action='skill0';if(s.phase!=='fight'||!['attack','skill0','skill1','guard','dodge','potion'].includes(action))return;
   const index=action.startsWith('skill')?Number(action.slice(-1)):-1,skill=index>=0?selectedSkills()[index]:null;
   if(skill&&s.cooldowns[index]>0)return;if(action==='potion'&&(!s.potions||s.hp>=maxHp()))return;
+  beginCombatDetail(skill?.name||({attack:'Attack',guard:'Guard',dodge:'Dodge',potion:'Healing flask'})[action]);
+  try{
   const trial=combatTrialState()||s.synergy,breakStance=trial?.breach&&action==='attack'&&s.enemy.armor;
   if(trial)trial.breach=false;
   stepCastGap(index);
@@ -325,11 +356,11 @@ function turn(action){
   else if(skill?.id==='transmute'){
     const shield=e.burn>0?.30:.10;
     if(e.burn>0)e.burn--;
-    s.shield=Math.max(s.shield,Math.ceil(maxHp()*shield));s.shieldTurns=Math.max(s.shieldTurns,2);
+    applyShield(Math.ceil(maxHp()*shield),Math.max(s.shieldTurns,2));
     log(echoLine('Cinder Ward forms a shield.','餘火護壁形成護盾。'));effectFx('guard');
   }
   else if(skill?.id==='sidestep'){log(skill.name);effectFx('dodge');}
-  else if(skill?.id==='aegis'){playActionSound('guard');s.shield=Math.max(s.shield,Math.ceil(maxHp()*.25));s.shieldTurns=3;s.focus=true;log('Aegis Oath: '+s.shield+' shield, lasting 3 enemy actions; riposte ready.');effectFx('guard');}
+  else if(skill?.id==='aegis'){playActionSound('guard');applyShield(Math.ceil(maxHp()*.25),3);s.focus=true;log('Aegis Oath: '+s.shield+' shield, lasting 3 enemy actions; riposte ready.');effectFx('guard');}
   else{
     if(w.curse==='blood'&&takeDamage(Math.ceil(maxHp()*.07),'Blood price')){commitRender();return;}
     let hunger=1;if(w.curse==='hunger'){const cost=hungerCost(w);if(s.gold>=cost){s.gold-=cost;log('Gold hunger consumes '+cost+' gold.');}else{hunger=.35;log('Gold hunger: unpaid; damage reduced by 65%.');if(takeDamage(Math.ceil(maxHp()*.04),'Unpaid gold hunger')){commitRender();return;}}}
@@ -338,7 +369,7 @@ function turn(action){
       log(echoLine('Your riposte breaks the armor stance.','你的蓄勢普攻破除了敵人的防禦架勢。'));
     }
     const st=stats();let multi=skill?skill.multi:1;
-    if(skill){multi*=1+st.skillPower;if(e.armor&&hasRelic('ember')){e.burn=Math.max(e.burn,3);relicTriggered('ember');}e.armor=false;if(skill.id==='cleave')heal(maxHp()*.05);if(skill.id==='arcane')e.burn=s.synergy?Math.max(e.burn,3):3;if(skill.id==='snare'){e.bleed=3;e.freeze=1;}if(skill.id==='nova'){e.freeze=1;s.shield=Math.max(s.shield,Math.ceil(maxHp()*.15));s.shieldTurns=3;}if(skill.id==='shadow'&&e.hp/e.max<.35)multi=2.8*(1+st.skillPower);}
+    if(skill){multi*=1+st.skillPower;if(e.armor&&hasRelic('ember')){e.burn=Math.max(e.burn,3);relicTriggered('ember');}e.armor=false;if(skill.id==='cleave')heal(maxHp()*.05);if(skill.id==='arcane')e.burn=s.synergy?Math.max(e.burn,3):3;if(skill.id==='snare'){e.bleed=3;e.freeze=1;}if(skill.id==='nova'){e.freeze=1;applyShield(Math.ceil(maxHp()*.15),3);}if(skill.id==='shadow'&&e.hp/e.max<.35)multi=2.8*(1+st.skillPower);}
     const burst=s.synergy?.burstReady&&action==='attack'&&e.hp/e.max<.35;
     const aboveThreshold=e.hp/e.max>=.35;
     if(burst){
@@ -349,8 +380,15 @@ function turn(action){
     const focus=s.focus?1.6:1;if(s.modifier==='focus'&&action==='attack'&&!s.focus)multi*=.8;s.focus=false;s.strikes++;const execute=hasEffect('execution')&&e.hp/e.max<.35?1.2:1;if(hasGift('dawn')&&s.strikes===1)multi*=1.25;
     if(usesEffectBalance()&&action==='attack'&&e.armor&&relicOnce('hook'))e.armor=false;
     const burstMultiplier=focus*(critical?st.critDmg:1)*execute;
-    let damage=st.dmg*multi*(s.synergy?Math.min(3,burstMultiplier):burstMultiplier)*(s.itemBuffs?.focus>0?1.25:1)*(1-relicArmorReduction(skill))*(e.vulnerable>0?1.1:1)*hunger*(s.status.weaken>0?.75:1)*rand(94,106)/100;
-    if(hasEffect('lightning')&&s.strikes%3===0){damage+=st.dmg*.35*hunger*(s.status.weaken>0?.75:1);effectFx('lightning');log('Lightning discharges!');}
+    const appliedBurst=s.synergy?Math.min(3,burstMultiplier):burstMultiplier;
+    const armor=relicArmorReduction(skill),crystal=s.itemBuffs?.focus>0?1.25:1;
+    const exposed=e.vulnerable>0?1.1:1,weakened=s.status.weaken>0?.75:1,roll=rand(94,106);
+    let damage=st.dmg*multi*appliedBurst*crystal*(1-armor)*exposed*hunger*weakened*roll/100;
+    combatEvent('base','',st.dmg);
+    for(const [label,value] of [['skill',multi],['critical',critical?st.critDmg:1],['riposte',focus],['execute',execute],['cap',appliedBurst!==burstMultiplier?appliedBurst:1],['crystal',crystal],['armor',1-armor],['exposed',exposed],['hunger',hunger],['weakened',weakened],['precision',precisionDamage],['roll',roll/100]]){
+      if(value!==1||label==='roll')combatEvent('factor',label,value);
+    }
+    if(hasEffect('lightning')&&s.strikes%3===0){const extra=st.dmg*.35*hunger*(s.status.weaken>0?.75:1);damage+=extra;combatEvent('component','Lightning before Precision Strike',extra);effectFx('lightning');log('Lightning discharges!');}
     const bleedBurst=skill?.id==='rend'&&e.bleed>0?Math.min(3,e.bleed)*(usesEffectBalance()?enemyAilmentDamage(e,'bleed')*.75:st.dmg*.20):0;
     if(skill?.id==='rend')e.bleed=bleedBurst?0:3;
     if(skill?.id==='venom'||skill?.id==='venomcut'){
@@ -367,12 +405,13 @@ function turn(action){
       log(echoLine('Critical hit readies a basic-attack finisher below 35% HP.','暴擊已準備收割：敵人低於 35% 生命時可用普攻。'));
     }
     if(hasEffect('bleed'))e.bleed=3;if(hasEffect('burn'))e.burn=s.synergy?Math.max(e.burn,3):3;if(hasEffect('poison')){e.poison=Math.min(3,e.poison+1);e.poisonTurns=4;}if(hasEffect('frost')&&s.strikes%3===0){e.chill=1;log(echoLine('Rime softens the next enemy attack.','霜痕削弱了敵人的下一次攻擊。'));}
-    if(hasEffect('lifesteal')){const hp=heal(bloodwovenAmount(dealt));effectFx('lifesteal','+'+hp);}if(e.hp>0&&hasEffect('echo')&&s.strikes%4===0)hitEnemy(dealt*.25,'Echo');afterEchoStrike(dealt);
+    if(hasEffect('lifesteal')){const hp=heal(bloodwovenAmount(dealt),EFFECTS.lifesteal.name);effectFx('lifesteal','+'+hp);}if(e.hp>0&&hasEffect('echo')&&s.strikes%4===0)hitEnemy(dealt*.25,'Echo');afterEchoStrike(dealt);
     if(dealt>0){if(critical)s.metrics.critHits=(s.metrics.critHits||0)+1;relicStrike(index,critical,focus>1);}
     weaponFeedback(w,critical);if(critical)effectFx('critical');popup((critical?'CRIT ':'−')+dealt);playWeaponSound(w,critical);
   }
   if(skill){recordTrialSkill(index);recordSynergySkill(index);}
   const ailments=applyEnemyEffects();if(e.hp<=0){victory();commitRender();return;}if(tickPlayerStatus()){commitRender();return;}retaliate(action==='guard'||skill?.id==='brace',action==='dodge',evasionChance,ailments,skill?.id);if(s.phase==='fight'&&e.hp<=0)victory();tickSupplyTurn(action);commitRender();
+  }finally{endCombatDetail();}
 }
 function retaliate(guard=false,dodge=false,evasionChance=dodgeChance(),ailments=null,skillId=null){
   if(s.phase!=='fight')return;const e=s.enemy,[move,multiplier,kind]=enemyIntent();e.turn++;
@@ -398,9 +437,14 @@ function retaliate(guard=false,dodge=false,evasionChance=dodgeChance(),ailments=
       e.poison--;if(!e.poison)e.poisonTurns=0;
       log(echoLine('Bleed and poison spend one stack to weaken this attack by 15%.','流血與中毒消耗一層毒，使這次攻擊傷害降低 15%。'));
     }
-    const modifier=(poisoned?.85:1)*(1-defenseReduction())*(hasGift('sanctuary')?effectValue(.92,.88):1)*(equipped().curse==='frail'?1.4:1)*(guard?.2:1)*(s.itemBuffs?.iron>0?.75:1)*(e.chill>0?.88:1)*(1+armorCurseCount('oathglass')*.1)*(1+e.enrage);
-    let damage=Math.max(1,Math.round(e.atk*multiplier*modifier*rand(96,104)/100));
-    if(s.shield>0){const blocked=Math.min(s.shield,damage);s.shield-=blocked;damage-=blocked;log('Shield absorbs '+blocked+' damage.');}
+    const defense=defenseReduction();
+    const modifiers=[['ailmentGuard',poisoned?.85:1],['defense',1-defense],['sanctuary',hasGift('sanctuary')?effectValue(.92,.88):1],['frail',equipped().curse==='frail'?1.4:1],['guard',guard?.2:1],['iron',s.itemBuffs?.iron>0?.75:1],['chill',e.chill>0?.88:1],['oathglass',1+armorCurseCount('oathglass')*.1],['enrage',1+e.enrage]];
+    const modifier=modifiers.reduce((product,[,factor])=>product*factor,1);
+    const roll=rand(96,104);
+    let damage=Math.max(1,Math.round(e.atk*multiplier*modifier*roll/100));
+    combatEvent('response',move,e.atk*multiplier,damage);
+    for(const [label,value] of [...modifiers,['roll',roll/100]])if(value!==1||label==='roll')combatEvent('incomingFactor',label,value);
+    if(s.shield>0){const blocked=Math.min(s.shield,damage);combatEvent('absorb','',blocked);s.shield-=blocked;damage-=blocked;log('Shield absorbs '+blocked+' damage.');}
     log(e.name+' uses '+move+' for '+damage+'.');if(takeDamage(damage))return;
     if(!guard){if(['poison','burn','bleed','weaken','slow'].includes(kind)){if(s.ailmentWard)s.ailmentWard=false;else if(s.itemBuffs.cleanse>0)s.itemBuffs.cleanse--;else if(!(['poison','burn','bleed'].includes(kind)&&relicOnce('salt')))s.status[kind]=3;}if(kind==='steal'){const amount=Math.min(s.gold,6+Math.floor(s.depth/3));s.gold-=amount;log('Lost '+amount+' gold to theft.');}if(kind==='drain'){const hp=Math.min(e.max-e.hp,Math.round(damage*.75));e.hp+=hp;log('The enemy drains '+hp+' HP.');}}
     else{feedback('guard',null,'Guarded');if(['poison','burn','bleed','weaken','slow','steal','drain'].includes(kind))log('Guard prevents the special effect.');if(kind==='heavy'||hasEffect('thorns')){const thorn=kind==='heavy'&&hasRelic('thorn');if(thorn)relicTriggered('thorn');hitEnemy(e.atk*((kind==='heavy'?(s.class==='warrior'?.7:.45):0)+(hasEffect('thorns')?.35:0))+(thorn?attack()*effectValue(.40,.65):0),'Guard counter');}}

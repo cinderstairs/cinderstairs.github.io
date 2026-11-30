@@ -249,8 +249,7 @@ function relicOnce(id){
   return true;
 }
 function relicShield(fraction){
-  s.shield=Math.max(s.shield,Math.ceil(maxHp()*fraction));
-  s.shieldTurns=Math.max(s.shieldTurns,2);
+  applyShield(Math.ceil(maxHp()*fraction),Math.max(s.shieldTurns,2));
 }
 function relicAction(action,index){
   const state=s.relicCombat;
@@ -292,7 +291,7 @@ function relicStrike(index,critical,riposte){
   }
   if(critical&&hasRelic('ruby')){
     state.crits=1-(state.crits||0);
-    if(!state.crits){heal(maxHp()*effectValue(.05,.09));relicTriggered('ruby');}
+    if(!state.crits){heal(maxHp()*effectValue(.05,.09),ABYSS_RELICS.ruby[0]);relicTriggered('ruby');}
   }
   if(state.veil){
     state.veil=0;
