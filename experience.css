@@ -79,11 +79,15 @@ body[data-phase=fight] #itemChoice{width:100%;min-width:0}
 .loot-card{border:1px solid #788457;padding:10px 12px;border-radius:6px;background:#1d291f}
 .loot-card h3,.loot-card p{margin:0 0 6px}
 .loot-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.loot-card summary,.turn-detail summary,.item-notes summary{cursor:pointer}
+.gear-description{display:grid;gap:4px;margin:8px 0}
+.gear-description p,.loot-card .gear-description p{margin:0}
+.gear-description strong{color:#d4cc88}
+.gear-comparison summary,.turn-detail summary,.item-notes summary{cursor:pointer}
+.gear-comparison summary{padding:4px 0}
 .gear-changes,.turn-detail ul{margin:6px 0;padding-inline-start:22px}
 .turn-detail{padding:6px 8px;border-bottom:1px solid #626c49}
 .turn-detail li{padding:2px 0}
-.turn-detail summary:focus-visible,.loot-card summary:focus-visible,.item-notes summary:focus-visible{outline:2px solid #d4cc88}
+.turn-detail summary:focus-visible,.gear-comparison summary:focus-visible,.item-notes summary:focus-visible{outline:2px solid #d4cc88}
 @media(max-width:900px){
   main .layout{display:flex;flex-direction:column;align-items:stretch}
   main .layout>.middle{order:0;width:100%;min-width:0}

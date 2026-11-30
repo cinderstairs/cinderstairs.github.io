@@ -88,7 +88,7 @@ function feedback(kind,amount,label){
 function equipmentDiff(item){
  const before=stats(),oldWeapon=s.equipped,oldArmor={...s.armor};let after;
  try{if(item.kind==='weapon')s.equipped=item.id;else s.armor[item.slot]=item.id;const added=!s.inventory.some(entry=>entry.id===item.id);if(added)s.inventory.push(item);try{after=stats();}finally{if(added)s.inventory.pop();}}finally{s.equipped=oldWeapon;s.armor=oldArmor;}
- return Object.entries({dmg:'Damage',hp:'Max HP',def:'Defense',speed:'Speed',crit:'Crit chance',critDmg:'Crit damage',skillPower:'Skill damage',healing:'Healing',goldBonus:'Gold bonus'}).filter(([key])=>Math.abs((after[key]||0)-(before[key]||0))>.00001).map(([key,label])=>{const change=(after[key]||0)-(before[key]||0),percent=['crit','critDmg','skillPower','healing','goldBonus'].includes(key);return tr(label)+' '+(change>0?'+':'')+(percent?Math.round(change*100)+'%':Math.round(change));}).join(' · ')||tr('No base stat change; compare effects and curses.');
+ return Object.entries({dmg:'Damage',hp:'Max HP',def:'Defense',speed:'Speed',crit:'Crit chance',critDmg:'Crit damage',skillPower:'Skill damage',healing:'Healing',goldBonus:'Gold bonus'}).filter(([key])=>Math.abs((after[key]||0)-(before[key]||0))>.00001).map(([key,label])=>{const change=(after[key]||0)-(before[key]||0),percent=['crit','critDmg','skillPower','healing','goldBonus'].includes(key);return tr(label)+' '+(change>0?'+':'')+(percent?Math.round(change*1000)/10+'%':Math.round(change));}).join(' · ');
 }
 function renderRunSummary(){
  const summary=s.summary||{class:s.class,depth:s.depth,level:s.level,kills:s.kills,miniKills:s.miniKills,outcome:'death',weapon:equipped().name,cause:s.lastDamage||'The dungeon prevailed.'};

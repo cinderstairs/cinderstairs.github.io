@@ -80,8 +80,8 @@ function renderLoadoutChoices(){
  if(!items.length)root.appendChild(textNode('p',tr(echoLine('No gear matches this filter.','沒有符合篩選條件的裝備。'))));
 }
 function gearCard(item,manage=false){
- const card=textNode('article','','item'+(isWorn(item)?' active':''));card.appendChild(gearHeading('h4',item));card.appendChild(textNode('p',tr(details(item))));
- if(isWorn(item))card.appendChild(textNode('b',tr('✓ EQUIPPED')));else if(manage){card.appendChild(textNode('p',equipmentDiff(item),'comparison'));appendGearChanges(card,item);btn(tr('Equip'),()=>equipItem(item.id),false,!canManage(),card);btn(tr('Sell')+' '+sellPrice(item)+'g',()=>sellItem(item.id),false,!canManage(),card);}
+ const card=textNode('article','','item'+(isWorn(item)?' active':''));card.appendChild(gearHeading('h4',item));card.appendChild(gearDescription(item));
+ if(isWorn(item))card.appendChild(textNode('b',tr('✓ EQUIPPED')));else if(manage){appendGearComparison(card,item,true);btn(tr('Equip'),()=>equipItem(item.id),false,!canManage(),card);btn(tr('Sell')+' '+sellPrice(item)+'g',()=>sellItem(item.id),false,!canManage(),card);}
  return card;
 }
 function honorDetail(id,r=s.summary||s){const value={counter:r.guards??s.metrics?.guards??0,evade:r.dodges??s.dodges,guardian:r.miniKills,depth:r.depth}[id];return tr(ACHIEVEMENTS.find(a=>a[0]===id)[1])+(value===undefined?'':' ×'+value);}

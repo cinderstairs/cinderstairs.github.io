@@ -4,13 +4,36 @@ function textNode(tag,text='',className=''){const el=document.createElement(tag)
 function btn(label,fn,primary=false,disabled=false,parent=$('actions')){const b=textNode('button',label,primary?'primary':'');b.type='button';b.disabled=disabled;b.onclick=()=>{playActionSound('click');fn();};parent.appendChild(b);return b;}
 function setEvent(tag,title,description){$('eventTag').textContent=tag;$('eventTitle').textContent=title;$('eventDesc').textContent=description;}
 function statText(values){const names={def:'DEF',hp:'max HP',speed:'speed',crit:'crit chance',critDmg:'crit damage',skillPower:'skill damage',healing:'healing',goldBonus:'gold bonus'};return Object.entries(values).map(([key,n])=>(n>=0?'+':'')+(key==='crit'||key==='critDmg'||key==='skillPower'||key==='healing'||key==='goldBonus'?Math.round(n*100)+'%':n)+' '+names[key]).join(' · ');}
-function details(item){
-  if(item.kind==='armor'){const set=ARMOR_SETS.find(a=>a.id===item.set);return 'Lv.'+item.level+' · '+item.slot+' · '+statText(armorStats(item))+' · '+set.desc;}
-  const base=baseOf(item);return 'Lv.'+item.level+' · '+item.rarity+' · +'+item.power+' weapon damage · '+base.perk+' ' +'Preferred: '+CLASSES[base.owner].name+'. '+item.effects.map(e=>battleEffectDescription(e,EFFECTS[e].desc)).join(' ')+(item.curse?' CURSE: '+curseOf(item).desc:'');
+function gearDescription(item){
+  const description=textNode('div','','gear-description');
+  const line=(text,label)=>{
+    const row=textNode('p');
+    if(label)row.appendChild(textNode('strong',tr(label)+' · '));
+    row.appendChild(document.createTextNode(tr(text)));
+    description.appendChild(row);
+  };
+  if(item.kind==='weapon'){
+    const base=baseOf(item);
+    line('Lv.'+item.level+' · '+item.rarity);
+    line('+'+item.power+' weapon damage');
+    line(CLASSES[base.owner].name,'Preferred');
+    line(base.perk,'Weapon trait');
+    for(const id of item.effects)line(battleEffectDescription(id,EFFECTS[id].desc),EFFECTS[id].name);
+  }else{
+    const set=ARMOR_SETS.find(a=>a.id===item.set);
+    line('Lv.'+item.level+' · '+item.slot);
+    line(statText(armorStats(item)));
+    line(set.desc,set.name);
+  }
+  const gift=giftOf(item),curse=curseOf(item);
+  if(gift)line(gift.desc,gift.name);
+  if(item.gift==='phoenix'&&s.phoenixUsed)line(echoLine('Rescue already spent this run.','本趟救命次數已用完。'));
+  if(curse)line(curse.desc,curse.name);
+  return description;
 }
 function offer(title,description,fn,disabled=false,className=''){const card=textNode('div','','choice '+className);card.appendChild(textNode('p',description));btn(title,fn,false,disabled,card);$('choices').appendChild(card);}
 function render(){
-  $('updatesLink').href='updates.html?v=0.18.0-interface&lang='+db.settings.language;
+  $('updatesLink').href='updates.html?v=0.18.0-gear&lang='+db.settings.language;
   const c=CLASSES[s.class],st=stats();$('classTag').textContent=c.name.toUpperCase();$('heroName').textContent=c.hero;$('heroDesc').textContent=c.title;
   $('classes').replaceChildren();Object.entries(CLASSES).forEach(([key,value])=>{const b=btn(value.icon+' '+value.name,()=>switchClass(key),false,false,$('classes'));b.className=key===s.class?'selected':'';b.title='Switch to '+value.hero+'. Your current hero is saved.';});
   $('level').textContent='LEVEL '+s.level;$('xpText').textContent=s.xp+' / '+needXp()+' XP';$('xpBar').style.width=(s.xp/needXp()*100)+'%';$('healthText').textContent=Math.ceil(s.hp)+' / '+st.hp;$('hpBar').style.width=clamp(s.hp/st.hp*100,0,100)+'%';
@@ -105,8 +128,8 @@ function shopOffer(item){
   const heading=textNode('div','','stock-heading');heading.appendChild(gearHeading('h3',item));heading.appendChild(textNode('span',item.kind==='weapon'?(baseOf(item).owner===s.class?'Preferred weapon':'Other weapon'):'Armor','stock-badge'));card.appendChild(heading);
   const values=textNode('dl','','stock-stats');const row=(name,value)=>{values.appendChild(textNode('dt',name));values.appendChild(textNode('dd',String(value)));};
   row('Level',item.level);row('Price',buyPrice(item)+'g');
-  if(item.kind==='weapon'){row('Weapon damage','+'+item.power);row('Compared with equipped',(item.power-equipped().power>=0?'+':'')+(item.power-equipped().power));row('Preferred',CLASSES[baseOf(item).owner].name);}else{row('Armor',item.slot);row('Set bonus',ARMOR_SETS.find(set=>set.id===item.set).name);}
-  card.appendChild(values);card.appendChild(textNode('p',equipmentDiff(item),'comparison'));appendGearChanges(card,item);
+  if(item.kind==='weapon'){row('Weapon damage','+'+item.power);row('Preferred',CLASSES[baseOf(item).owner].name);}else{row('Armor',item.slot);row('Set bonus',ARMOR_SETS.find(set=>set.id===item.set).name);}
+  card.appendChild(values);appendGearComparison(card,item);
   card.appendChild(textNode('h4',item.kind==='weapon'?'Weapon trait':'Armor'));
   card.appendChild(textNode('p',item.kind==='weapon'?baseOf(item).perk:statText(armorStats(item)),'stock-trait'));
   if(item.kind==='weapon'){
@@ -164,7 +187,7 @@ function renderCampConversation(){
 }
 function toggleGear(tab){advanceTutorial('equipment');db.settings.gearOpen=!db.settings.gearOpen;playActionSound(db.settings.gearOpen?'equip':'close');save();render();}
 function closeGear(){db.settings.gearOpen=false;playActionSound('close');save();render();}
-function renderGearTabs(){const open=!!db.settings.gearOpen;$('gearPanel').hidden=!open;$('equipmentPane').hidden=!open;$('equipmentToggle').setAttribute?.('aria-expanded',String(open));$('equipmentToggle').textContent=tr('Equipment & inventory')+' '+bagCount()+'/'+MAX_BAG;$('weaponEquipment').replaceChildren();$('weaponEquipment').appendChild(gearHeading('h3',equipped()));$('weaponEquipment').appendChild(textNode('p',details(equipped())));renderLoadoutChoices();}
+function renderGearTabs(){const open=!!db.settings.gearOpen;$('gearPanel').hidden=!open;$('equipmentPane').hidden=!open;$('equipmentToggle').setAttribute?.('aria-expanded',String(open));$('equipmentToggle').textContent=tr('Equipment & inventory')+' '+bagCount()+'/'+MAX_BAG;$('weaponEquipment').replaceChildren(gearHeading('h3',equipped()),gearDescription(equipped()));renderLoadoutChoices();}
 function renderNpc(){
   const k=s.npc.kind;setEvent('A STRANGER IN THE DEEP',...NPCS[k]);
   if(k==='knight'){offer('Give a potion','Lose 1 potion. Gain equipment and +1 reputation.',()=>npcChoice('aid'),!s.potions);offer('Challenge the knight','Fight an armored duelist. −1 reputation. Victory grants extra gold and equipment.',()=>npcChoice('fight'));}
@@ -281,33 +304,38 @@ function renderJournal(){
   if(nodes.length!==existing.length||nodes.some((node,index)=>existing[index]!==node))root.replaceChildren(...nodes);
 }
 function gearEffects(item){
-  if(!item)return new Map();
   const effects=new Map();
+  if(!item)return effects;
   if(item.kind==='weapon'){
-    const base=baseOf(item);
-    effects.set('base:'+base.id,[base.name,base.perk]);
-    for(const id of item.effects)effects.set('effect:'+id,[EFFECTS[id].name,battleEffectDescription(id,EFFECTS[id].desc)]);
+    for(const id of item.effects)effects.set('effect:'+id,EFFECTS[id].name);
   }
   const gift=giftOf(item),curse=curseOf(item);
-  if(gift)effects.set('gift:'+item.gift,[gift.name,gift.desc]);
-  if(curse)effects.set('curse:'+item.curse,[curse.name,curse.desc]);
+  if(gift)effects.set('gift:'+item.gift,gift.name);
+  if(curse)effects.set('curse:'+item.curse,curse.name);
   return effects;
 }
-function appendGearChanges(parent,item){
+function appendGearComparison(parent,item,collapsed=false){
+  const comparison=textNode(collapsed?'details':'div','','gear-comparison');
+  if(collapsed)comparison.appendChild(textNode('summary',qolText('Compare with equipped gear','與已裝備物品比較')));
+  const stats=equipmentDiff(item);
+  if(stats)comparison.appendChild(textNode('p',stats,'comparison'));
   const worn=wearing(),current=item.kind==='weapon'?equipped():worn.find(a=>a.slot===item.slot);
   const before=gearEffects(current),after=gearEffects(item);
   if(item.kind==='armor'){
     const replacement=[...worn.filter(a=>a.slot!==item.slot),item];
     for(const set of ARMOR_SETS){
-      if(worn.filter(a=>a.set===set.id).length===3)before.set('set:'+set.id,[set.name,set.desc]);
-      if(replacement.filter(a=>a.set===set.id).length===3)after.set('set:'+set.id,[set.name,set.desc]);
+      if(worn.filter(a=>a.set===set.id).length===3)before.set('set:'+set.id,set.name);
+      if(replacement.filter(a=>a.set===set.id).length===3)after.set('set:'+set.id,set.name);
     }
   }
   const list=textNode('ul','','gear-changes');
   for(const [effects,other,prefix] of [[after,before,qolText('Gain','取得')],[before,after,qolText('Lose','失去')]]){
-    for(const [id,[name,desc]] of effects)if(!other.has(id))list.appendChild(textNode('li',prefix+' · '+tr(name)+' · '+tr(desc)));
+    const names=[...effects].filter(([id])=>!other.has(id)).map(([,name])=>tr(name));
+    if(names.length)list.appendChild(textNode('li',prefix+' · '+names.join(' · ')));
   }
-  if(list.children.length)parent.appendChild(list);
+  if(list.children.length)comparison.appendChild(list);
+  if(!stats&&!list.children.length)comparison.appendChild(textNode('p',qolText('No change','沒有差異'),'muted'));
+  parent.appendChild(comparison);
 }
 function renderRecentLoot(){
   const root=$('recentLoot');
@@ -329,15 +357,8 @@ function renderRecentLoot(){
       btn(qolText('Dismiss','略過'),dismiss,false,false,card);
     }else{
       card.appendChild(gearHeading('h3',item));
-      card.appendChild(textNode('p',tr(item.kind==='weapon'?'Weapon':'Armor')+' · Lv.'+item.level+' · '+equipmentDiff(item)));
-      const effects=gearEffects(item);
-      const names=[...effects.entries()].filter(([id])=>!id.startsWith('base:')).map(([,row])=>tr(row[0]));
-      if(names.length)card.appendChild(textNode('p',names.join(' · '),'effect'));
-      const comparison=textNode('details');
-      comparison.appendChild(textNode('summary',qolText('Compare with equipped gear','與已裝備物品比較')));
-      comparison.appendChild(textNode('p',tr(details(item))));
-      appendGearChanges(comparison,item);
-      card.appendChild(comparison);
+      card.appendChild(gearDescription(item));
+      appendGearComparison(card,item,true);
       const actions=textNode('div','','loot-actions');
       if(canManage())btn(tr('Equip'),()=>equipItem(item.id),false,false,actions);
       btn(qolText('Keep in backpack','放在背包'),dismiss,false,false,actions);

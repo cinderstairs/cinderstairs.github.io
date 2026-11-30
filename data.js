@@ -24,14 +24,14 @@ const CLASSES = {
 // Exactly twenty weapon identities: five preferred weapons per class.
 const WEAPONS = [
   {id:'dawnblade',name:'Dawnblade',owner:'warrior',icon:'⚔',factor:1,stats:{def:2},perk:'+2 defense.'},
-  {id:'lionheart',name:'Lionheart Greatsword',owner:'warrior',icon:'⚔',factor:1.35,stats:{speed:-3},perk:'High damage, -3 speed.'},
+  {id:'lionheart',name:'Lionheart Greatsword',owner:'warrior',icon:'⚔',factor:1.35,stats:{speed:-3},perk:'-3 speed.'},
   {id:'oathhammer',name:'Oathkeeper Hammer',owner:'warrior',icon:'⚒',factor:1.2,stats:{critDmg:.2},perk:'+20% critical damage.'},
   {id:'sunlance',name:'Sunlance',owner:'warrior',icon:'⌁',factor:.95,stats:{speed:5},perk:'+5 speed.'},
   {id:'shieldblade',name:'Bastion Shieldblade',owner:'warrior',icon:'⛨',factor:.8,stats:{def:5,hp:12},perk:'+5 defense, +12 maximum HP.'},
   {id:'ashbow',name:'Ashwood Longbow',owner:'archer',icon:'➶',factor:1,stats:{crit:.05},perk:'+5% critical chance.'},
   {id:'windbow',name:'Windrunner Recurve',owner:'archer',icon:'➶',factor:.85,stats:{speed:8},perk:'+8 speed.'},
   {id:'moonbow',name:'Moonstring Bow',owner:'archer',icon:'☽',factor:1.1,stats:{critDmg:.25},perk:'+25% critical damage.'},
-  {id:'crossbow',name:'Siegebreaker Crossbow',owner:'archer',icon:'➶',factor:1.4,stats:{speed:-4},perk:'High damage, -4 speed.'},
+  {id:'crossbow',name:'Siegebreaker Crossbow',owner:'archer',icon:'➶',factor:1.4,stats:{speed:-4},perk:'-4 speed.'},
   {id:'thornbow',name:'Thornweave Bow',owner:'archer',icon:'❧',factor:.95,stats:{crit:.08,def:1},perk:'+8% critical chance, +1 defense.'},
   {id:'starstaff',name:'Blue Star Staff',owner:'mage',icon:'✧',factor:1,stats:{skillPower:.12},perk:'+12% skill damage.'},
   {id:'emberwand',name:'Emberglass Wand',owner:'mage',icon:'♨',factor:1.15,stats:{crit:.05},perk:'+5% critical chance.'},

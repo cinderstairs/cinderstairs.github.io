@@ -58,7 +58,6 @@ const baseArmorStats=armorStats;armorStats=function(item){const out=baseArmorSta
 const baseWeapon=weapon;weapon=function(...args){return {...baseWeapon(...args),gearRevision:9};};
 const baseArmor=armor;armor=function(...args){return {...baseArmor(...args),gearRevision:9};};
 const echoLoot=loot;loot=function(){const before=new Set(s.inventory.map(i=>i.id));echoLoot();const item=s.inventory.find(i=>!before.has(i.id));if(item&&gameRandom()<.14)grantGift(item);};
-const echoDetails=details;details=function(item){let value=echoDetails(item);const gift=giftOf(item);if(gift)value+=' · '+tr(echoLine('Dungeon gift','地牢贈禮'))+': '+tr(gift.name)+' — '+tr(gift.desc);if(item.gift==='phoenix'&&s.phoenixUsed)value+=' · '+tr(echoLine('Rescue already spent this run.','本趟救命次數已用完。'));if(item.kind==='armor'&&item.curse){const curse=curseOf(item);value+=' · '+tr(echoLine('Forbidden armor','禁忌護甲'))+': '+tr(curse.name)+' — '+tr(curse.desc);}return value;};
 const echoShopOffer=shopOffer;shopOffer=function(item){echoShopOffer(item);const card=$('choices').children[$('choices').children.length-1],gift=giftOf(item);if(gift){card.appendChild(textNode('h4',tr(echoLine('Dungeon gift','地牢贈禮'))));card.appendChild(textNode('p',tr(gift.name)+' — '+tr(gift.desc),'gift-description'));}};
 function ensureEchoes(){
  if(!db?.experience)return;db.experience.npcBonds ||= {};
