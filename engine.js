@@ -143,10 +143,12 @@ function configureSkill(slot,index){
   if(loadout[1-slot]===index)return;
   loadout[slot]=index;s.skillLoadout=loadout;commitRender();
 }
+function validSkillPair(picks){
+  return Array.isArray(picks)&&picks.length===2&&new Set(picks).size===2&&picks.every(n=>Number.isInteger(n)&&n>=0&&n<=3);
+}
 function validSkillLoadout(run){
-  const picks=run.skillLoadout;
-  return picks===undefined||run.mode!=='daily'&&(!run.started||usesSynergy(run))
-    &&Array.isArray(picks)&&picks.length===2&&new Set(picks).size===2&&picks.every(n=>Number.isInteger(n)&&n>=0&&n<=3);
+  if(run.dailyBrace!==undefined&&(run.dailyBrace!==true||run.mode!=='daily'||run.phase!=='fight'||run.ended||run.class!=='warrior'||!run.skillLoadout?.includes?.(2)))return false;
+  return run.skillLoadout===undefined||validSkillPair(run.skillLoadout)&&(run.mode==='daily'||!run.started||usesSynergy(run));
 }
 function migratePracticeGear(run){
   for(const item of run.inventory||[])if(item?.technique!==undefined){
@@ -184,7 +186,7 @@ function recordSynergySkill(index){
     log(echoLine('Skill swap: previous skill cooldown reduced by 1.','技能交替：上一項技能冷卻縮短 1 回合。'));
   }
 }
-function finishRun(reason){if(!s.started||s.ended)return;awardAbyss(reason);updateRetention();finishSummary(reason);clearRelics();delete s.combatTrial;delete s.synergy;s.ended=true;const r=record();if(reason==='death')r.deaths++;r.lastRun={depth:s.depth,kills:s.kills,level:s.level,reason};save();}
+function finishRun(reason){if(!s.started||s.ended)return;awardAbyss(reason);updateRetention();finishSummary(reason);clearRelics();delete s.combatTrial;delete s.synergy;delete s.dailyBrace;s.ended=true;const r=record();if(reason==='death')r.deaths++;r.lastRun={depth:s.depth,kills:s.kills,level:s.level,reason};save();}
 function fresh(c=s?.class||'warrior'){if(s)finishRun('restarted');s=createRun(c);db.runs[c]=s;playActionSound('start');log(CLASSES[c].hero+' arrives at the abbey gates.');commitRender();}
 function switchClass(c){if(!CLASSES[c]||(s.class===c&&s.mode!=='daily'))return;save();s=db.runs[c]||createRun(c);db.runs[c]=s;playActionSound('travel');commitRender();}
 function equipped(){return s.inventory.find(w=>w.id===s.equipped&&w.kind==='weapon')||s.inventory.find(w=>w.kind==='weapon');}
@@ -210,9 +212,10 @@ function needXp(){return 34+(s.level-1)*23;}
 function heal(amount,label=''){const boost=(1+stats().healing)*(equipped().curse==='hollow'?.5:1),gain=Math.max(0,Math.min(maxHp()-s.hp,Math.round(amount*boost)));s.hp+=gain;combatEvent('heal',label,gain,Math.max(0,Math.round(amount*boost)));if(gain)feedback('heal',gain,'Healing');return gain;}
 function addGold(amount){s.gold+=amount;s.earned+=amount;record().totalGold+=amount;}
 function canManage(){return !['fight','dead'].includes(s.phase);}
+function bagCount(run=s){const worn=new Set([run.equipped,...Object.values(run.armor)]);return run.inventory.filter(item=>!worn.has(item.id)).length;}
 function isWorn(item){return item.id===s.equipped||Object.values(s.armor).includes(item.id);}
 function equipItem(id){if(!canManage())return;const item=s.inventory.find(w=>w.id===id);if(!item)return;if(item.kind==='armor')s.armor[item.slot]=id;else s.equipped=id;if(Array.isArray(s.recentLoot))s.recentLoot=s.recentLoot.filter(row=>row?.id!==id);s.hp=Math.min(s.hp,maxHp());log('Equipped '+item.name+'.');playActionSound('equip');commitRender();}
-function unequipArmor(slot){if(!canManage()||!ARMOR_SLOTS.includes(slot))return;s.armor[slot]=null;s.hp=Math.min(s.hp,maxHp());playActionSound('equip');commitRender();}
+function unequipArmor(slot){if(!canManage()||!ARMOR_SLOTS.includes(slot)||!s.armor[slot]||bagCount()>=MAX_BAG)return;s.armor[slot]=null;s.hp=Math.min(s.hp,maxHp());playActionSound('equip');commitRender();}
 function sellItem(id){if(!canManage())return;const item=s.inventory.find(w=>w.id===id);if(!item||isWorn(item))return;addGold(sellPrice(item));s.inventory=s.inventory.filter(w=>w.id!==id);if(Array.isArray(s.recentLoot))s.recentLoot=s.recentLoot.filter(row=>row?.id!==id);playActionSound('sell');commitRender();}
 function sellPrice(item){return item.kind==='armor'?10+item.level*5:8+item.level*4+item.effects.length*8+(item.curse?10:0);}
 function price(amount){return Math.max(1,Math.round(amount*(1-clamp(s.reputation*.025,-.1,.25))));}
@@ -220,10 +223,10 @@ function buyPrice(item){return price(sellPrice(item)*(item.curse?2.1:2.3));}
 function potionPrice(){return price(18+Math.floor(s.depth/10)*3);}
 function attitude(){return s.reputation<0?'Wary: prices are higher':s.reputation>=8?'Honored: the camp welcomes you':s.reputation>=3?'Trusted: friends by the fire':'Traveler: a place by the fire';}
 function queueLoot(row){s.recentLoot=[row,...(Array.isArray(s.recentLoot)?s.recentLoot:[])].slice(0,5);}
-function giveItem(item,count=true){playActionSound('loot');if(count)s.finds++;if(s.inventory.length<MAX_BAG){s.inventory.push(item);queueLoot({id:item.id});log('Recovered '+item.name+' (Lv.'+item.level+').');}else{const gold=sellPrice(item);addGold(gold);queueLoot({name:item.name,gold});log('Backpack full: '+item.name+' exchanged for '+sellPrice(item)+' gold.');}}
+function giveItem(item,count=true){playActionSound('loot');if(count)s.finds++;if(bagCount()<MAX_BAG){s.inventory.push(item);queueLoot({id:item.id});log('Recovered '+item.name+' (Lv.'+item.level+').');}else{const gold=sellPrice(item);addGold(gold);queueLoot({name:item.name,gold});log('Backpack full: '+item.name+' exchanged for '+sellPrice(item)+' gold.');}}
 function loot(){const level=Math.max(1,s.level+rand(0,1));giveItem(gameRandom()<.4?armor(level):weapon(level,gameRandom()<.8?pick(Object.keys(EFFECTS)):null));}
 function makeStock(cursed=false){if(cursed)return Object.keys(CURSES).map(curse=>weapon(s.level+3,pick(Object.keys(EFFECTS)),true,null,curse));return [weapon(s.level+1,pick(Object.keys(EFFECTS)),false,pick(WEAPONS.filter(w=>w.owner===s.class)).id),armor(s.level+1),weapon(s.level+rand(0,1),pick(Object.keys(EFFECTS))),armor(s.level+1)];}
-function buy(index){if(!['camp','shop','trader'].includes(s.phase))return;const stock=s.phase==='camp'?s.camp.stock:s.stock,item=stock[index];if(!item||s.inventory.length>=MAX_BAG||s.gold<buyPrice(item))return;s.gold-=buyPrice(item);s.inventory.push(item);stock.splice(index,1);queueLoot({id:item.id});log('Bought '+item.name+'.');playActionSound('buy');commitRender();}
+function buy(index){if(!['camp','shop','trader'].includes(s.phase))return;const stock=s.phase==='camp'?s.camp.stock:s.stock,item=stock[index];if(!item||bagCount()>=MAX_BAG||s.gold<buyPrice(item))return;s.gold-=buyPrice(item);s.inventory.push(item);stock.splice(index,1);queueLoot({id:item.id});log('Bought '+item.name+'.');playActionSound('buy');commitRender();}
 function buyPotion(){if(!['camp','shop','trader'].includes(s.phase)||s.gold<potionPrice())return;s.gold-=potionPrice();s.potions++;playActionSound('buy');commitRender();}
 function nextEvent(){if(!s.eventBag.length){s.eventBag=['fight','fight','fight','fight','shop','trader','npc','npc','treasure','shrine'];for(let i=s.eventBag.length-1;i>0;i--){const j=rand(0,i);[s.eventBag[i],s.eventBag[j]]=[s.eventBag[j],s.eventBag[i]];}}return s.eventBag.pop();}
 function usesOriginalDailyRoster(run=s){return run.mode==='daily'&&run.dailyRosterRevision!==1;}
@@ -343,7 +346,8 @@ function turn(action){
   if(skill&&s.cooldowns[index]>0)return;if(action==='potion'&&(!s.potions||s.hp>=maxHp()))return;
   beginCombatDetail(skill?.name||({attack:'Attack',guard:'Guard',dodge:'Dodge',potion:'Healing flask'})[action]);
   try{
-  const trial=combatTrialState()||s.synergy,breakStance=trial?.breach&&action==='attack'&&s.enemy.armor;
+  const trial=combatTrialState()||s.synergy,breakStance=(trial?.breach||(s.mode==='daily'&&s.dailyBrace))&&action==='attack'&&s.enemy.armor;
+  delete s.dailyBrace;
   if(trial)trial.breach=false;
   stepCastGap(index);
   beforeAction(action);s.cooldowns=s.cooldowns.map((n,i)=>i===index?n:Math.max(0,n-1));const e=s.enemy,w=equipped(),evasionChance=dodgeChance();if(skill)s.cooldowns[index]=skill.cd;
@@ -450,7 +454,7 @@ function retaliate(guard=false,dodge=false,evasionChance=dodgeChance(),ailments=
     else{feedback('guard',null,'Guarded');if(['poison','burn','bleed','weaken','slow','steal','drain'].includes(kind))log('Guard prevents the special effect.');if(kind==='heavy'||hasEffect('thorns')){const thorn=kind==='heavy'&&hasRelic('thorn');if(thorn)relicTriggered('thorn');hitEnemy(e.atk*((kind==='heavy'?(s.class==='warrior'?.7:.45):0)+(hasEffect('thorns')?.35:0))+(thorn?attack()*effectValue(.40,.65):0),'Guard counter');}}
   }
   const trial=combatTrialState()||(s.synergy&&(stanceTechnique()||skillId==='brace')?s.synergy:null);
-  if(guard&&!evaded&&kind==='heavy'&&e.hp>0&&trial)trial.breach=true;
+  if(guard&&!evaded&&kind==='heavy'&&e.hp>0){if(trial)trial.breach=true;else if(s.mode==='daily'&&skillId==='brace')s.dailyBrace=true;}
   if(e.chill>0)e.chill--;if(kind==='armor'){e.armor=true;if(s.synergy&&e.hp>0&&ailments?.bleed&&ailments.burn&&e.burn>0){
     e.burn--;e.armor=false;
     log(echoLine('Bleed and burn spend one turn of burn to break the new stance.','流血與燃燒消耗 1 回合剩餘燃燒，破除剛架起的防禦。'));
@@ -465,6 +469,7 @@ function victory(){
   if(e.hp<=0){relicVictory(e);advanceTutorial('victory');}
   delete s.relicCombat;
   delete s.combatTrial;
+  delete s.dailyBrace;
   if(s.synergy&&e.hp<=0&&newPassive('clarity')&&['skill0','skill1'].includes(s.lastCombatAction)){
     const index=Number(s.lastCombatAction.slice(-1));
     if(selectedSkills()[index].multi>0)reduceCombatCooldown(1-index,2);

@@ -33,15 +33,16 @@ function completeDaily(){
  return true;
 }
 function settleDailyState(){const entry=db.challenges.attempts[s.dailyDate+':'+s.modifier];if(s.ended&&entry?.state==='running')entry.state='failed';}
-function startDaily(modifier){
+function startDaily(modifier,picks){
+ if(Array.isArray(picks)&&!validSkillPair(picks))return false;
  ensureLegacies();const date=dailyDate();
  if(!dailyChallengesFor(date).includes(modifier))return false;
  const key=date+':'+modifier;if(db.challenges.attempts[key]){showExperienceStatus('This daily challenge has already been attempted. Resume an unfinished attempt or return tomorrow.');return false;}
  const active=db.challenges.run;if(active&&!active.ended&&!active.dailyComplete){showExperienceStatus('Finish or forfeit the active daily challenge first.');return false;}
- db.challenges.attempts[key]={hero:s.class,state:'running',paid:false};beginDailyRun(modifier,date);return true;
+ db.challenges.attempts[key]={hero:s.class,state:'running',paid:false};beginDailyRun(modifier,date,Array.isArray(picks)?picks:null);return true;
 }
 let dailyForfeitPending=false;
-function forfeitDaily(){const run=db.challenges.run;if(!run||run.ended)return;const entry=db.challenges.attempts[run.dailyAttemptKey];if(entry&&entry.state==='running')entry.state='forfeited';run.ended=true;run.phase='dead';run.hp=0;dailyForfeitPending=false;if(s.mode==='daily')resumeNormal();else{save();renderJourneys();}}
+function forfeitDaily(){const run=db.challenges.run;if(!run||run.ended)return;const entry=db.challenges.attempts[run.dailyAttemptKey];if(entry&&entry.state==='running')entry.state='forfeited';run.ended=true;run.phase='dead';run.hp=0;delete run.dailyBrace;dailyForfeitPending=false;if(s.mode==='daily')resumeNormal();else{save();renderJourneys();}}
 function renderLegacyJourneys(){
  const root=$('journeyContent');root.replaceChildren();$('journeyTitle').textContent=tr('Challenges & achievements');const nav=textNode('nav','','journey-tabs');for(const [key,label]of [['challenges','Daily challenges'],['achievements','Achievements']]){const b=btn(tr(label),()=>{journeyTab=key;renderLegacyJourneys();},journeyTab===key,false,nav);b.setAttribute?.('aria-pressed',String(journeyTab===key));}root.appendChild(nav);
  if(journeyTab==='achievements'){
@@ -53,12 +54,27 @@ function renderLegacyJourneys(){
   const date=dailyDate();
   const active=db.challenges.run,pending=active&&!active.ended&&!active.dailyComplete;
   if(pending)root.appendChild(textNode('p',tr('Finish or forfeit the active daily challenge first.')));
+  const picks=[0,1];
+  if(!pending){
+    const picker=textNode('fieldset','','daily-skill-picker');
+    picker.appendChild(textNode('legend',tr(echoLine('Choose two daily skills','每日挑戰選擇兩招'))));
+    const skills=skillOptions(s.class),selects=[];
+    for(const [i,key] of ['S','F'].entries()){
+      const label=textNode('label',tr(echoLine('Skill','技能'))+' ['+key+']');
+      const select=textNode('select');
+      skills.forEach((skill,index)=>{const option=textNode('option',tr(skill.name));option.value=String(index);select.appendChild(option);});
+      select.value=String(picks[i]); selects.push(select); label.appendChild(select);picker.appendChild(label);
+      select.onchange=()=>{picks[i]=Number(select.value);syncChoices();};
+    }
+    function syncChoices(){selects.forEach((select,i)=>Array.from(select.children).forEach((option,index)=>{option.disabled=index===picks[1-i];}));}
+    syncChoices();root.appendChild(picker);
+  }
   for(const modifier of dailyChallengesFor(date)){
    const [title,objective,,rule]=DAILY_CHALLENGES[modifier];
    const entry=db.challenges.attempts[date+':'+modifier],card=textNode('section','','journey-card');
    card.append(textNode('h3',tr(title)),textNode('p',tr(objective)+' · 5 AP'));
    if(rule)card.appendChild(textNode('p',tr(rule)));
-   btn(tr(entry?'Attempt used':'Begin challenge'),()=>date===dailyDate()?startDaily(modifier):renderLegacyJourneys(),false,!!entry||!!pending,card);
+   btn(tr(entry?'Attempt used':'Begin challenge'),()=>date===dailyDate()?startDaily(modifier,picks):renderLegacyJourneys(),false,!!entry||!!pending,card);
    if(entry)card.appendChild(textNode('p',tr({running:'In progress',completed:'Completed',failed:'Failed',forfeited:'Forfeited'}[entry.state])));
    root.appendChild(card);
   }

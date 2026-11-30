@@ -1,7 +1,7 @@
 'use strict';
 
 const MANUAL_TABS={
-  help:echoLine('Rules','遊戲規則'),skills:echoLine('Skills','職業技能'),
+  help:echoLine('Rules','遊戲規則'),skills:echoLine('Characters & skills','角色與技能'),
   gear:echoLine('Weapons & armor','武器與護甲'),effects:echoLine('Enchantments & gifts','附魔與特殊效果'),
   relics:echoLine('Abyssal Relics','深淵遺物'),monsters:echoLine('Bestiary','怪物圖鑑'),
   stories:echoLine('Stories','劇情故事'),records:echoLine('Class records','職業紀錄')
@@ -68,15 +68,8 @@ function renderManualRules(root){
   manualFacts(controls,[['Attack','A'],['Guard','G'],['Dodge','D'],[echoLine('Skills 1 / 2','技能 1／2'),'S / F'],['Items','H'],[echoLine('Explore / leave','探索／離開'),'E'],[echoLine('Equipment / backpack','裝備／背包'),'O / I']]);
   manualSection(root,echoLine('Combat','戰鬥'),echoLine('Guard: 80% less attack damage, blocks contact effects, counters heavy attacks and gives the next weapon hit +60% damage. Dodge: 15–80% chance, based on speed. Shields absorb attacks; ongoing ailments bypass shields.','防禦：攻擊傷害減少 80%、阻擋接觸效果、反擊重擊。下一次武器命中傷害 +60%。閃避：依速度計算，機率 15–80%。護盾吸收攻擊，持續異常傷害穿透護盾。'));
   manualSection(root,echoLine('Armor and skills','護甲與技能'),echoLine('Enemy stats scale with depth. Enemy armor starts at 2 and gains 1 per 8 depths. A stance adds 12 armor. Damaging skills break the stance and ignore half of base armor. Only turn-spending actions reduce cooldowns; cooldowns carry between fights.','敵方數值隨深度提升。敵方護甲從 2 點起算，每 8 層加 1，架起防禦時加 12。傷害技能破除架勢並穿透一半基礎護甲。消耗回合的行動才縮短冷卻，冷卻跨戰鬥保留。'));
-  manualSection(root,echoLine('Review an action','查看行動結算'),echoLine('The enemy intent estimates damage before shields. Open an action in the Adventure Log to see the damage, healing, and effects that were actually resolved.','敵方預告是未扣護盾的傷害估計。展開冒險日誌中的個別行動，可查看實際結算的傷害、治療與效果。'));
+  manualSection(root,echoLine('Review an action','查看行動結算'),echoLine('The enemy intent estimates damage before shields. Open the Adventure Log below the dungeon and select an action to see the damage, healing, and effects that were actually resolved.','敵方預告是未扣護盾的傷害估計。開啟地牢下方的冒險日誌並展開個別行動，可查看實際結算的傷害、治療與效果。'));
   manualSection(root,echoLine('New gear','新裝備'),echoLine('When you can manage equipment, compare new gear by the action area. Equip it or leave it in the backpack. Compare stat changes, gained and lost effects, and active sets.','可以換裝時，在操作區旁比較新裝備。可直接裝備或留在背包。比較會列出屬性、取得或失去的效果，以及套裝變化。'));
-  const synergy=manualSection(root,echoLine('Combat synergies','戰鬥流派'),echoLine('Before your first descent, pick two of four skills in the skill panel. Change them in camp when both are ready. The two keys stay S and F. Existing daily challenges keep their original skills.','首次下探前，在技能面板從四招選兩招。營地中兩招均可使用時能調整，快捷鍵仍是 S 與 F。每日挑戰保留原本招式。'));
-  for(const skill of skillOptions(s.class))manualSection(synergy,skill.name,skill.desc);
-  manualSection(synergy,echoLine('Blood-lit trail','血色線索'),echoLine('At the first fork on depth 3, the blood-lit trail still costs 10% maximum HP. Choose an existing enchantment on the preferred weapon reward.','第 3 層首次遇到岔路時，血色線索仍需消耗最大生命 10%。可選偏好武器獎勵的既有附魔。'));
-  manualSection(synergy,echoLine('Ailment timing','異常結算'),echoLine('After both ailments deal damage, bleed plus poison trades a remaining stack for 15% lower damage on an attack that connects. Bleed plus burn trades one remaining burn turn to remove a stance just raised.','兩種異常同回合造成傷害後，流血配中毒可消耗剩餘一層毒，使命中的敵招傷害降低 15%；流血配燃燒可消耗剩餘一回合燃燒，解除敵人剛架起的防禦。'));
-  manualSection(synergy,echoLine('Equipment alternatives','裝備替代來源'),echoLine('Set the Shield, Briar or Bastion Thorn unlocks the heavy-guard stance break. Resonant, Starlit Memory or Twinbeat Pendulum unlocks the skill swap. Headsman or Borrowed Gleam unlocks the finisher. After a heavy guard, the next action spends the stance-break chance, including quick items.','立盾迎擊、荊棘或壁壘棘刺可啟用重擊格擋破架勢；共鳴、星光記憶或雙拍擺錘可啟用技能交替；斷罪或借來的閃光可啟用收割。格擋後下一次行動會用掉破架勢機會，輔助道具也算。'));
-  manualSection(synergy,echoLine('Combat limits','戰鬥限制'),echoLine('Extra cooldown reduction can stack by up to 2 per skill and 3 total per action. Repeat a skill after at least two other combat actions. Consecutive freezes chill the second response instead. Quick items do not advance cooldowns.','每次行動的額外縮減可疊加，每招最多 2 回合、合計最多 3 回合。同一招至少隔兩次其他戰鬥行動。連續冰凍的第二次改為削弱敵方攻擊。輔助道具不推進冷卻。'));
-  manualSection(synergy,echoLine('Mix a second tactic','搭配第二種戰術'),echoLine('Bleed and poison reward keeping ailments active. Burn can remove stances. Save freeze for a dangerous move, or evade to set up Razor Veil bleed. Shield first if a hit is unavoidable. A bomb opens a target for a finisher, while Bloodwoven or Mercy Blossom can buy back health. Cursed weapons provide two enchantments at a price.','流血與中毒適合維持異常，燃燒還能拆架勢。冰凍可留給重招，閃避可配剃刃披紗補流血。躲不開時先上護盾。炸彈可製造收割用的破綻，汲血或歸息花可回補生命。禁忌武器用代價換兩種附魔。'));
   const items=manualSection(root,'Items',echoLine('One quick item before each combat action. Healing flasks and bombs spend a turn in combat.','每次戰鬥行動前可免費用一件輔助道具。戰鬥中，治療藥水與炸彈消耗一回合。'));
   for(const row of Object.values(SUPPLIES))manualSection(items,row.name,row.desc);
   manualSection(root,echoLine('Camps and healing','營地與恢復'),echoLine('Camp every 10 depths; minibosses at 5, 15, 25 and onward. Level up: heal 25% maximum HP. Camp rest: heal 75%, clear ailments and refresh skills.','每 10 層到營地，小頭目在第 5、15、25 層起每隔 10 層出現。升級回復最大生命 25%。營地休息回復 75%、清除異常並重置技能。'));
@@ -87,6 +80,22 @@ function renderManualRules(root){
   manualSection(root,'Precision Strike',echoLine('Unlock for 25 AP. Toggle before a normal run. Timing hit: +25% direct damage; miss, skip or timeout: −15%. Press Space or Enter, or tap the strike button.','25 AP 解鎖。一般冒險出發前可開關。判定成功時直接傷害 +25%，失誤、略過或超時則 −15%。按空白鍵、Enter 或點擊打擊按鈕。'));
   manualSection(root,'Track packs',echoLine('Original soundtrack is available from the start. Other packs cost 30 AP each. Each pack has 13 tracks.','原聲配樂開局可用。其他曲目包各需 30 AP。每包 13 首。'));
   manualSection(root,echoLine('Saves','存檔'),echoLine('Autosave in this browser. Each class has its own run. Export and import backups in Save & settings.','存檔自動保存於目前的瀏覽器。各職業冒險分開保存。在「存檔與設定」匯出或匯入備份。'));
+}
+
+function renderCharacterStories(root){
+  const label=textNode('label',tr(echoLine('Choose a character','選擇角色')),'bestiary-picker');
+  const select=textNode('select'),panel=textNode('div');
+  for(const [id,hero] of Object.entries(CLASSES)){
+    const option=textNode('option',tr(hero.hero)+' · '+tr(hero.name));option.value=id;select.appendChild(option);
+  }
+  function show(){
+    const id=select.value,hero=CLASSES[id];if(!hero)return;
+    panel.replaceChildren();
+    const story=manualSection(panel,tr(hero.hero),tr(hero.lore));
+    for(const chapter of db.experience.stories[id]||[])manualSection(story,...STORY_CHAPTERS[id][chapter].map(tr));
+    translatePage(panel);
+  }
+  label.appendChild(select);root.append(label,panel);select.value=s.class;select.onchange=show;show();
 }
 
 function openManual(tab=manualTab){
@@ -102,19 +111,23 @@ function openManual(tab=manualTab){
   root.replaceChildren(nav);
   if(tab==='help')renderManualRules(root);
   if(tab==='monsters')renderBestiary(root);
-  if(tab==='skills'||tab==='stories'||tab==='gear'||tab==='records'){
+  if(tab==='stories')renderCharacterStories(root);
+  if(tab==='skills'||tab==='gear'||tab==='records'){
     for(const [id,hero]of Object.entries(CLASSES)){
       if(tab==='gear'){
         const section=manualSection(root,tr(hero.name)+' '+tr(echoLine('weapons','武器')),hero.affinity);
         for(const weapon of WEAPONS.filter(row=>row.owner===id))manualWeaponSection(section,weapon,weapon.perk+' · ×'+weapon.factor);
         continue;
       }
-      const section=manualSection(root,tr(hero.hero)+' · '+tr(hero.name),tab==='stories'?hero.lore:'');
+      const section=manualSection(root,tr(hero.hero)+' · '+tr(hero.name),'');
       if(tab==='skills'){
-        for(const skill of hero.skills)manualSection(section,skill.name,skill.desc);
+        manualSection(section,echoLine('Playstyle','遊玩建議'),CLASS_GUIDES[id].map(tr).join(' · '));
+        manualSection(section,echoLine('Skill loadout','技能配置'),echoLine('Equip two of these four skills before entering the dungeon. In camp, both skills must be ready to change them. Choose daily skills before starting the challenge.','出發前從以下四招選兩招。營地中須等兩招冷卻結束才能更換。每日挑戰須在開始前選招。'));
+        for(const skill of skillOptions(id)){
+          manualSection(section,skill.name,hero.skills.includes(skill)?skill.desc:skill.desc+' '+tr(echoLine('Cooldown','冷卻'))+' '+skill.cd+' '+tr(echoLine('actions','次行動'))+(db.settings.language==='en'?'.':'。'));
+        }
         if(s.class===id)manualFacts(section,[['Skill damage bonus','+'+Math.round(stats().skillPower*1000)/10+'%']]);
       }
-      if(tab==='stories')for(const chapter of db.experience.stories[id]||[])manualSection(section,...STORY_CHAPTERS[id][chapter]);
       if(tab==='records'){
         const record=db.records[id];
         manualFacts(section,[['Runs',record.runs],['Deaths',record.deaths],['Best depth',record.bestDepth],['Best level',record.bestLevel],['Lifetime kills',record.totalKills],['Contracts',record.quests]]);
@@ -127,15 +140,15 @@ function openManual(tab=manualTab){
     for(const set of ARMOR_SETS)manualSection(armor,set.name,statText(set.stats)+' · '+tr(echoLine('Set bonus','套裝加成'))+' '+statText(set.bonus));
   }
   if(tab==='effects'){
-    for(const [label,table]of [['10 enchantments',EFFECTS],[echoLine('Weapon curses','武器詛咒'),CURSES],
-      [echoLine('Weapon dungeon gifts','武器地牢贈禮'),WEAPON_GIFTS],[echoLine('Armor dungeon gifts','護甲地牢贈禮'),ARMOR_GIFTS],
-      [echoLine('Forbidden armor bargains','護甲禁忌交易'),ARMOR_BARGAINS]]){
+    for(const [label,table]of [[echoLine('Standard enchantments','普通附魔'),EFFECTS],[echoLine('Forbidden bargains - weapons','禁忌交易-武器'),CURSES],
+      [echoLine('Dungeon gifts - weapons','地牢贈禮-武器'),WEAPON_GIFTS],[echoLine('Dungeon gifts - armor','地牢贈禮-護甲'),ARMOR_GIFTS],
+      [echoLine('Forbidden bargains - armor','禁忌交易-護甲'),ARMOR_BARGAINS]]){
       const section=manualSection(root,label);
       for(const [id,row] of Object.entries(table))manualEffectSection(section,{...row,desc:battleEffectDescription(id,row.desc)});
     }
   }
   if(tab==='relics'){
-    const section=manualSection(root,RELIC_LABEL+' · '+Object.keys(ABYSS_RELICS).length,RELIC_RULES);
+    const section=manualSection(root,RELIC_LABEL,RELIC_RULES);
     for(const [id,[name,description]]of Object.entries(ABYSS_RELICS))manualSection(section,name,battleEffectDescription(id,description));
   }
   translatePage();if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0;

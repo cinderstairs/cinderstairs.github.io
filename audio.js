@@ -41,8 +41,8 @@ function activeMusicTracks(){
   const pack=activeMusicPack();
   return musicPacks().find(([id])=>id===pack)[2];
 }
-function activeMusicPack(){
-  const pack=db?.settings?.musicStyle;
+function activeMusicPack(zone=s?gameMusicZone(s):'explore'){
+  const pack=db?.settings?.musicScenes?.[zone]||(zone.startsWith('boss-')?db?.settings?.musicScenes?.fight:null)||db?.settings?.musicStyle;
   return musicPackOwned(pack)?pack:'original';
 }
 function musicCounterKey(zone){const pack=activeMusicPack();return pack==='original'?zone:pack+':'+zone;}

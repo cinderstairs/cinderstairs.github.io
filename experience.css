@@ -14,7 +14,7 @@ button.sticker-handle,button.sticker-handle:hover:not(:disabled),button.sticker-
 
 .share-cosmetics{margin:14px 0}.share-cosmetics summary{min-height:44px;cursor:pointer;font-weight:600}.share-cosmetics label{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,1fr);gap:12px;align-items:center;margin:12px 0}.share-cosmetics select{width:100%;min-width:0}.share-cosmetics p{font-size:14px;line-height:1.7}#itemChoice{display:block;width:100%;margin:8px 0}#itemDescription,#classGrowth{font-size:14px;line-height:1.7;color:#c7cdb5}.market-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:420px){.share-cosmetics label{grid-template-columns:1fr;gap:5px}}
 
-header .updates-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 10px;color:#dfce98;font-size:14px;text-underline-offset:4px}header .updates-link:focus-visible{outline:3px solid #e5ce90;outline-offset:3px}
+
 
 .central-items{margin:12px 16px;padding:14px;border:1px solid #788457;border-radius:6px;background:#1d291f}.central-items h3{margin:0 0 8px;font-size:16px}.central-items p{font-size:14px;line-height:1.7;margin:8px 0}.central-items button,.central-items select{min-height:44px;width:100%}.central-items button[hidden]{display:none}.hearth-services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.hearth-services>h3,.hearth-services>p{grid-column:1/-1}.service-card,.camp-event{border:1px solid #6e7c53;padding:14px;border-radius:6px;background:#263020}.service-card button,.camp-event button{margin:5px 3px;min-height:44px}.service-card select{width:100%;display:block}.service-card p,.camp-event p{font-size:14px;line-height:1.75}.camp-chatter{position:absolute;inset:8px 10px auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;pointer-events:none}.camp-chatter[hidden]{display:none}.camp-bubble{background:#16221be8;border:1px solid #80906a;border-radius:10px;padding:7px 9px;font-size:13px;line-height:1.5;color:#f0ead7}.camp-bubble b,.camp-bubble span{display:block}.camp-bubble b{color:#d6c388;font-size:12px}.gift-description{color:#bde2b3}#chatterToggle{margin:6px 16px;min-height:44px}@media(max-width:700px){.hearth-services{grid-template-columns:1fr}.camp-chatter{gap:5px;inset:4px 5px auto}.camp-bubble{font-size:11px;padding:4px}.camp-bubble b{font-size:10px}.central-items{margin:8px 12px}}
 
@@ -105,3 +105,43 @@ body[data-phase=fight] #itemChoice{width:100%;min-width:0}
   body[data-phase=fight] .scene-wrap,body[data-phase=fight] .scene-wrap canvas{max-height:86px}
   .turn-detail summary,.loot-card summary{min-height:44px;padding-block:9px}
 }
+
+/* Header navigation, journal and combat health share the existing dialog and panel styling. */
+header #versionLabel{margin:0 auto 0 0;font-size:.78rem;letter-spacing:0;white-space:nowrap}
+header #openMenu{min-width:44px;min-height:44px;font-size:1.25rem}
+#siteMenu{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:min(360px,100%);max-width:100%;border-radius:0;overflow:auto}
+#siteMenu[open]{animation:menu-slide-in .18s ease-out}
+@keyframes menu-slide-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.site-menu-links{display:grid;gap:8px}
+.site-menu-links :is(button,a,label){min-height:44px;text-align:start}
+.site-menu-links .language-control{display:flex;justify-content:space-between;align-items:center;margin:0;gap:8px}
+.site-menu-links :is(button,.updates-link){box-sizing:border-box;width:100%;font:inherit;line-height:1.35;padding:11px 16px}
+.site-menu-links .updates-link{display:flex;align-items:center;color:inherit;background:#272b24;border:1px solid #45483c;border-radius:4px;text-decoration:none}
+.site-menu-links .updates-link:focus-visible{outline:3px solid #e5ce90;outline-offset:2px}
+#battleJournal{width:min(640px,calc(100% - 24px));max-height:85dvh}
+#battleJournal #log{max-height:65dvh;overflow-y:auto}
+#openJournal{margin:6px 12px 12px;min-height:44px}
+.combat-self{padding:8px 12px}
+.combat-self #combatVitals{display:block;margin:0;font-variant-numeric:tabular-nums;font-size:1rem}
+.combat-self .combat-status{margin:4px 0 0;padding:0;overflow-wrap:anywhere}
+.combat-self .combat-status:empty{display:none}
+body:not([data-phase=fight]) .combat-self{display:none}
+@media(max-width:420px){
+  header .brand{font-size:clamp(15px,5vw,21px);letter-spacing:1px}
+  header #versionLabel[data-dev-mode]::after{display:none}
+}
+
+/* Keep the centre column controls on the same gutters at every width. */
+.dungeon .combat-controls{width:100%;min-width:0}
+.dungeon .combat-controls .actions{padding-inline:12px}
+.dungeon .combat-controls .actions button{max-width:100%;overflow-wrap:anywhere}
+.dungeon .combat-controls .actions:empty,.dungeon .choices:empty{display:none}
+.dungeon .combat-controls .central-items{margin-inline:12px}
+.dungeon .combat-self{padding-inline:12px}
+.daily-skill-picker,.music-scenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;margin-block:10px}
+.daily-skill-picker label,.music-scenes label{display:grid;gap:4px;min-width:0}
+.daily-skill-picker select,.music-scenes select{width:100%;min-width:0}
+.music-scenes h3{grid-column:1/-1}
+.music-pack-purchases>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0}
+.music-pack-purchases button{padding:5px 10px;font-size:.85rem}
+.music-previews{margin-top:12px}

@@ -91,6 +91,6 @@ const MINIBOSSES = [
   {id:'reaver',name:'Noctis, the Astral Reaver',type:'reaver',hp:103,atk:14,speed:20,color:'#9995d6',lore:'A fragment of the blue star learned to hunt.',moves:[['Starbrand',.8,'burn'],['Gravity well',.7,'slow'],['Eclipse',2.3,'heavy'],['Soul harvest',1.1,'drain']]}
 ];
 const NPCS = {knight:['The wounded knight','A knight blocks the passage. A potion could buy her trust.'],alchemist:['The dungeon alchemist','“Remedies are reliable. Experiments are interesting.”'],prisoner:['A voice behind iron','A prisoner begs for help. The lock looks old.'],gambler:['The smiling gambler','“Twenty gold. One sealed box. What could go wrong?”'],oracle:['The eyeless oracle','“A little blood buys a little power.”'],mimic:['The chained coffer','The chest breathes. Feed it, fight it, or leave.']};
-const MAX_BAG = 24;
+const MAX_BAG = 10, LEGACY_BAG_LIMIT = 24;
 const DEV_MODE=typeof location!=='undefined'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('dev')==='1';
 const SAVE_KEY=DEV_MODE?'emberdeep-v3-dev':'emberdeep-v3';

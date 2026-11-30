@@ -67,7 +67,7 @@ const EXTRA_MILESTONES=[
   ['itemMix',echoLine('Mixed Supplies','各有所用'),echoLine('Use 3 different item types in one run.','單趟使用 3 種不同道具。'),()=>s.usedItems?.length>=3,2],
   ['find5',echoLine('Five Finds','五件收穫'),echoLine('Find 5 pieces of equipment in one run.','單趟找到 5 件裝備。'),()=>s.finds>=5,1],
   ['find15',echoLine('Dungeon Collector','地牢收藏家'),echoLine('Find 15 pieces of equipment in one run.','單趟找到 15 件裝備。'),()=>s.finds>=15,3],
-  ['fullPack',echoLine('Room for Nothing','行囊滿載'),echoLine('Fill all backpack slots.','填滿所有背包格。'),()=>s.inventory.length===MAX_BAG,2],
+  ['fullPack',echoLine('Room for Nothing','行囊滿載'),echoLine('Fill all backpack slots.','填滿所有背包格。'),()=>bagCount()>=MAX_BAG,2],
   ['gold250',echoLine('Coin Pouch','沉甸錢袋'),echoLine('Carry 250 gold at once.','同時持有 250 金幣。'),()=>s.gold>=250,1],
   ['gold750',echoLine('Weight of Gold','金幣的重量'),echoLine('Carry 500 gold at once.','同時持有 500 金幣。'),()=>s.gold>=500,3],
   ['contract1',echoLine('A Promise Kept','信守約定'),echoLine('Claim a contract reward.','領取一次委託獎勵。'),()=>record().quests>=1,1],

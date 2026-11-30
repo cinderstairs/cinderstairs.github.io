@@ -38,7 +38,7 @@ const CLUE_AFFIXES=['bleed','poison','burn','thorns','echo','execution'];
 function renderRoutes(){
  setEvent('A FORK IN THE HOLLOW','Choose what matters','One road, one cost. Read the choice before you continue.');
  for(const [key,title,description]of ROUTES){
-  const blocked=key==='clue'&&(s.hp<=Math.ceil(maxHp()*.1)||s.inventory.length>=MAX_BAG);
+  const blocked=key==='clue'&&(s.hp<=Math.ceil(maxHp()*.1)||bagCount()>=MAX_BAG);
   if(key!=='clue'||!usesSynergy()){offer(tr(title),tr(description),()=>chooseRoute(key),blocked);continue;}
   const card=textNode('div','','choice');
   card.appendChild(textNode('p',tr(description)));
@@ -52,7 +52,7 @@ function renderRoutes(){
 function chooseRoute(key,affix){
  if(!routeReady()||!ROUTES.some(route=>route[0]===key))return;
  if(key==='clue'&&usesSynergy()&&affix!==undefined&&!CLUE_AFFIXES.includes(affix))return;
- const cost=Math.ceil(maxHp()*.1);if(key==='clue'&&(s.hp<=cost||s.inventory.length>=MAX_BAG))return;
+ const cost=Math.ceil(maxHp()*.1);if(key==='clue'&&(s.hp<=cost||bagCount()>=MAX_BAG))return;
  s.routePending=false;s.routes.unshift({depth:s.depth,key});s.routes=s.routes.slice(0,12);
  if(key==='hunt'){startFight(pick(availableMonsters()),false,'route');s.enemy.routeBonus=15+s.depth;}
  else if(key==='clue'){s.hp-=cost;giveItem(weapon(s.level+1,usesSynergy()?affix??pick(CLUE_AFFIXES):null,false,pick(WEAPONS.filter(item=>item.owner===s.class)).id));outcome('A PRICE PAID','A sign worth following','You trade blood for a weapon suited to your training.');}
@@ -68,15 +68,16 @@ function renderJourneys(tab=journeyTab){journeyTab=tab;renderLegacyJourneys();}
 function runHonors(){return ACHIEVEMENTS.filter(([id,,,test])=>['counter','evade','guardian','set','depth'].includes(id)&&test()).map(([id])=>id);}
 function renderRetention(){
  ensureRetention();$('combatFeed').hidden=s.phase!=='fight';if(s.phase!=='fight')$('combatFeed').replaceChildren();
- const story=$('storyMilestones');story.replaceChildren();for(const index of db.experience.stories[s.class]||[]){story.appendChild(textNode('h4',tr(STORY_CHAPTERS[s.class][index][0])));story.appendChild(textNode('p',tr(STORY_CHAPTERS[s.class][index][1])));}
  $('storyNotice').hidden=!s.storyNotice;$('storyNotice').textContent=s.storyNotice?tr('Story discovered')+': '+tr(s.storyNotice):'';
  const objective=$('dailyProgress');objective.hidden=s.mode!=='daily';if(s.mode==='daily'){const daily=dailyObjective();objective.textContent=(s.dailyComplete?'✓ ':'')+tr(daily.label)+' · '+daily.current+'/'+daily.target+(s.dailyComplete?' · '+tr('Cosmetic unlocked'):'');}
 
 }
 function renderLoadoutChoices(){
  const root=$('loadoutInventory');root.replaceChildren();root.appendChild(textNode('h3',tr('Choose equipment')));
- root.appendChild(textNode('p',tr('Compare, equip or sell from this inventory. Equipped items stay marked.')));
- for(const item of visibleInventory()){const card=gearCard(item,true);root.appendChild(card);}
+ root.appendChild(textNode('p',tr(echoLine('Compare, equip or sell gear from your backpack.','比較、穿戴或出售背包裡的裝備。'))));
+ const items=visibleInventory();
+ for(const item of items)root.appendChild(gearCard(item,true));
+ if(!items.length)root.appendChild(textNode('p',tr(echoLine('No gear matches this filter.','沒有符合篩選條件的裝備。'))));
 }
 function gearCard(item,manage=false){
  const card=textNode('article','','item'+(isWorn(item)?' active':''));card.appendChild(gearHeading('h4',item));card.appendChild(textNode('p',tr(details(item))));

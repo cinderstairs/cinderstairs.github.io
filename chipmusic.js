@@ -51,6 +51,11 @@ function selectMusicStyle(style){
   musicDirector.endAudition(false);
   db.settings.musicStyle=style;musicDirector.sync();save();renderMusicPreference();return true;
 }
+function selectSceneMusic(zone,pack){
+  if(!Object.hasOwn(MUSIC_ZONE_LABELS,zone)||!musicPackOwned(pack))return false;
+  db.settings.musicScenes={...db.settings.musicScenes,[zone]:pack};
+  musicDirector.endAudition(false);musicDirector.sync();save();renderMusicPreference();return true;
+}
 let musicAuditionButtons=[],musicAuditionNotice;
 function renderMusicAuditionControls(){
   for(const {style,track,button} of musicAuditionButtons){
@@ -67,6 +72,36 @@ function renderMusicAuditionControls(){
 function renderMusicShop(root){
   musicAuditionButtons=[];
   root.appendChild(textNode('h3',tr('Track packs')));
+  const purchases=textNode('div','','music-pack-purchases');
+  for(const [id,label] of musicPacks()){
+    const owned=musicPackOwned(id),cost=MUSIC_PACK_UNLOCKS[id]?.cost;
+    const row=textNode('div');row.appendChild(textNode('span',tr(label)));
+    if(!owned)btn(tr(echoLine('Unlock','解鎖'))+' · '+cost+' AP',()=>purchaseMusicPack(id),false,db.abyss.points<cost,row);
+    else row.appendChild(textNode('span',tr(echoLine('Owned','已擁有'))));
+    purchases.appendChild(row);
+  }
+  root.appendChild(purchases);
+  const scenes=textNode('section','','music-scenes');
+  scenes.appendChild(textNode('h3',tr(echoLine('Music by scene','依場景選擇配樂'))));
+  const sceneSelectors=new Map();
+  for(const [zone,name] of Object.entries(MUSIC_ZONE_LABELS)){
+    const label=textNode('label',tr(name)),select=textNode('select');
+    for(const [id,title] of musicPacks()){
+      if(!musicPackOwned(id))continue;
+      const option=textNode('option',tr(title));option.value=id;select.appendChild(option);
+    }
+    select.value=activeMusicPack(zone);
+    sceneSelectors.set(zone,select);
+    select.onchange=()=>{
+      selectSceneMusic(zone,select.value);
+      for(const [key,field] of sceneSelectors)field.value=activeMusicPack(key);
+    };
+    label.appendChild(select);scenes.appendChild(label);
+  }
+  root.appendChild(scenes);
+  const previews=textNode('details','','music-previews');
+  previews.appendChild(textNode('summary',tr(echoLine('Preview tracks','試聽曲目'))));
+  root.appendChild(previews);
   root.appendChild(textNode('p',tr(echoLine('The original soundtrack is available from the start. Unlock other packs with AP. Switching packs keeps mute and volume settings.','原聲配樂開局可用，其他曲目包可用 AP 解鎖。切換會保留靜音和音量設定。'))));
   musicAuditionNotice=textNode('p');
   musicAuditionNotice.hidden=true;
@@ -74,13 +109,7 @@ function renderMusicShop(root){
   root.appendChild(musicAuditionNotice);
   for(const [style,label,library]of musicPacks()){
     const card=textNode('section','','journey-card music-style-card');
-    const owned=musicPackOwned(style),selected=activeMusicPack()===style;
-    const cost=MUSIC_PACK_UNLOCKS[style]?.cost;
     card.appendChild(textNode('h4',tr(label)));
-    const button=btn(tr(owned?(selected?'Selected':'Select'):echoLine('Unlock music','解鎖曲目包'))+(owned?'':' · '+cost+' AP'),()=>{
-      if(owned){selectMusicStyle(style);openForge('music');}else purchaseMusicPack(style);
-    },selected,!owned&&db.abyss.points<cost,card);
-    button.setAttribute?.('aria-pressed',String(selected));
     const list=textNode('details');
     list.addEventListener?.('toggle',()=>{if(!list.open&&musicDirector.audition?.pack===style)musicDirector.endAudition();});
     list.appendChild(textNode('summary',tr(echoLine('Track list','曲目清單'))+' · '+Object.values(library).flat().length));
@@ -102,7 +131,7 @@ function renderMusicShop(root){
         list.appendChild(row);
       });
     }
-    card.appendChild(list);root.appendChild(card);
+    card.appendChild(list);previews.appendChild(card);
   }
   renderMusicAuditionControls();
 }
@@ -114,7 +143,7 @@ function renderMusicPreference(){
   }
   select.value=activeMusicPack();
   select.onchange=()=>{
-    if(!selectMusicStyle(select.value))renderMusicPreference();
+    const zone=gameMusicZone(s);if(!selectSceneMusic(zone,select.value)&&!selectMusicStyle(select.value))renderMusicPreference();
   };
   $('unlockMusic').textContent=tr(echoLine('Browse track packs','瀏覽曲目包'));$('unlockMusic').onclick=()=>openForge('music');
 }
@@ -127,5 +156,7 @@ validateBackup=function(text){
   }
   if(data.settings.musicStyle==='kawaii'&&data.abyss?.kawaiiUnlocked===undefined)data.settings.musicStyle='original';
   if(data.settings.musicStyle!==undefined&&!musicPackOwned(data.settings.musicStyle,data))throw Error('music style');
+  const scenes=data.settings.musicScenes;
+  if(scenes!==undefined&&(!scenes||typeof scenes!=='object'||Array.isArray(scenes)||Object.entries(scenes).some(([zone,id])=>!Object.hasOwn(MUSIC_ZONE_LABELS,zone)||!musicPackOwned(id,data))))throw Error('music scenes');
   return data;
 };

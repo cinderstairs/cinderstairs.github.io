@@ -264,7 +264,7 @@ Object.assign(ZH,{
 translationsDirty=true;
 
 Object.assign(ZH,{
- 'Item details':'道具說明','Recent loot':'新取得的裝備','Cooldown':'冷卻','Next move':'下一招',
+ 'Current scene pack':'目前場景曲目包','Open menu':'開啟選單','Game menu':'遊戲選單','Adventure log':'冒險日誌','Item details':'道具說明','Recent loot':'新取得的裝備','Cooldown':'冷卻','Next move':'下一招',
  'Canceled by freeze':'受冰凍取消',
  'Check the next move and your status above the controls. Open an action in the adventure log to see how it resolved.':'在按鈕上方查看敵方下一招和角色狀態。可展開冒險日誌中的個別行動查看結算。'
 });

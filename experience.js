@@ -19,7 +19,7 @@ function visibleInventory(){
  const filter=textNode('select');filter.setAttribute?.('aria-label',tr('Filter equipment'));
  for(const [value,label]of [['all','All equipment'],['preferred','Preferred weapons'],['weapon','Weapons'],['armor','Armor'],['curse','Cursed equipment']]){const option=textNode('option',tr(label));option.value=value;filter.appendChild(option);}filter.value=db.settings.bagFilter||'all';filter.onchange=()=>{db.settings.bagFilter=filter.value;save();render();};controls.appendChild(filter);
  const sort=textNode('select');sort.setAttribute?.('aria-label',tr('Sort equipment'));for(const [value,label]of [['found','Found order'],['level','Level: high to low'],['value','Sale value']]){const option=textNode('option',tr(label));option.value=value;sort.appendChild(option);}sort.value=db.settings.bagSort||'found';sort.onchange=()=>{db.settings.bagSort=sort.value;save();render();};controls.appendChild(sort);
- const items=s.inventory.filter(item=>filter.value==='all'||filter.value==='preferred'&&item.kind==='weapon'&&baseOf(item).owner===s.class||filter.value===item.kind||filter.value==='curse'&&item.curse);
+ const items=s.inventory.filter(item=>!isWorn(item)&&(filter.value==='all'||filter.value==='preferred'&&item.kind==='weapon'&&baseOf(item).owner===s.class||filter.value===item.kind||filter.value==='curse'&&item.curse));
  if(sort.value==='level')items.sort((a,b)=>b.level-a.level);if(sort.value==='value')items.sort((a,b)=>sellPrice(b)-sellPrice(a));return items;
 }
 function gameRandom(){if(s?.mode==='daily'){let n=s.rng>>>0;n=(n+0x6D2B79F5)>>>0;s.rng=n;let t=Math.imul(n^(n>>>15),n|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}return Math.random();}
@@ -54,8 +54,8 @@ function finishSummary(reason){
  trackEvent(reason==='death'?'defeat':'restart');
 }
 function requestRestart(){if(s.started&&!s.ended&&!window.confirm(tr('Restart this active journey? Its equipment and progress will be replaced, and restarting grants no AP. Other heroines and lifetime records stay safe.')))return;if(s.mode==='daily')startDaily(s.modifier,true);else fresh();}
-function beginDailyRun(modifier,date){
- save();const run=createRun(s.class);s=run;s.mode='daily';s.dailyRosterRevision=1;s.dailyDate=date;s.modifier=modifier;s.dailyAttemptKey=date+':'+modifier;s.rng=seedNumber('emberdeep-v1:'+date+':'+s.class+':'+modifier);db.challenges.run=s;
+function beginDailyRun(modifier,date,picks){
+ save();const run=createRun(s.class);s=run;s.mode='daily';if(picks)s.skillLoadout=picks.slice();s.dailyRosterRevision=1;s.dailyDate=date;s.modifier=modifier;s.dailyAttemptKey=date+':'+modifier;s.rng=seedNumber('emberdeep-v1:'+date+':'+s.class+':'+modifier);db.challenges.run=s;
  const w=weapon(1,null,false,WEAPONS.find(item=>item.owner===s.class).id);w.rarity='Common';w.power=Math.round(6*baseOf(w).factor);w.name=baseOf(w).name;s.inventory[0]=w;s.equipped=w.id;
  if(modifier==='scarcity')s.potions=1;
  newRunMeta(s);s.baseline={depth:db.challenges.records[s.class].bestDepth,kills:db.challenges.records[s.class].bestKills};$('journeyModal').close();commitRender();
@@ -73,7 +73,6 @@ function renderExperience(){
  root.hidden=s.mode==='daily'||!tutorial.enabled||(tutorial.step>0&&tutorial.step<5&&s.phase!=='fight');if(tutorial.enabled){const step=Math.min(tutorial.step,TUTORIAL.length-1);root.appendChild(textNode('b',tr(TUTORIAL[step][0])));root.appendChild(textNode('p',tr(TUTORIAL[step][1])));btn(tr('Next tip'),()=>{tutorial.step++;if(tutorial.step>=TUTORIAL.length)tutorial.enabled=false;save();renderExperience();},false,false,root);btn(tr('Dismiss tutorial'),()=>setTutorial(false),false,false,root);}
  $('modeBadge').textContent=s.mode==='daily'?tr('Daily challenge')+' · '+s.dailyDate+' · '+tr(DAILY_CHALLENGES[s.modifier][0]):tr('Endless mode');
  $('modeText').textContent=tr(s.mode==='daily'?'Daily challenge':'Endless mode');
- const guide=$('classGuide');guide.replaceChildren();CLASS_GUIDES[s.class].forEach(line=>guide.appendChild(textNode('p',tr(line))));
  $('combatVitals').textContent=tr('Health')+' '+Math.ceil(s.hp)+' / '+maxHp();
  if(s.phase==='fight'){
   const e=s.enemy,[move,multiplier,kind]=enemyIntent();const damage=Math.max(1,Math.round(e.atk*multiplier*(1-defenseReduction())*(hasGift('sanctuary')?effectValue(.92,.88):1)*(s.itemBuffs?.iron>0?.75:1)*(e.chill>0?.88:1)*(1+armorCurseCount('oathglass')*.1)*(equipped().curse==='frail'?1.4:1)*(1+e.enrage)));
@@ -117,7 +116,7 @@ function validateBackup(text){
  for(const hero of Object.keys(CLASSES)){const record=data.records[hero];if(!record)throw Error('record');for(const key of Object.keys(emptyRecord()).filter(key=>key!=='lastRun'))if(!integer(record[key]))throw Error('record');}
  const questKinds=new Set(questCatalog(0).map(row=>row.kind));
  function runValid(run,hero){if(run?.combatTrialRevision!==undefined||run?.combatTrial!==undefined)throw Error('combat trial backup');if(run&&(!validSynergyRun(run)||!validSkillLoadout(run)))throw Error('combat synergy state');if(!run||run.class!==hero||run.version!==3||!integer(run.level,1000000)||run.level<1||!integer(run.hp)||!integer(run.depth,1000000)||!['ready','fight','camp','shop','trader','npc','explore','dead'].includes(run.phase))throw Error('run');for(const key of ['gold','potions','xp','kills','miniKills','finds','dodges','earned'])if(!integer(run[key]))throw Error('stats');
-  if(!Array.isArray(run.inventory)||run.inventory.length<1||run.inventory.length>MAX_BAG||!Array.isArray(run.cooldowns)||run.cooldowns.length!==2||run.cooldowns.some(n=>!integer(n,100))||!Array.isArray(run.quests)||run.quests.length>3||!Array.isArray(run.log)||run.log.length>60||run.log.some(row=>typeof row.t!=='string'||!integer(row.d))||!Array.isArray(run.buffs)||!run.status||!run.armor||typeof run.armor!=='object'||Array.isArray(run.armor)||!Array.isArray(run.eventBag)||run.eventBag.length>20||run.questHistory&&!Array.isArray(run.questHistory)||!Number.isFinite(run.reputation))throw Error('shape');
+  if(!Array.isArray(run.inventory)||run.inventory.length<1||run.inventory.length>LEGACY_BAG_LIMIT||!Array.isArray(run.cooldowns)||run.cooldowns.length!==2||run.cooldowns.some(n=>!integer(n,100))||!Array.isArray(run.quests)||run.quests.length>3||!Array.isArray(run.log)||run.log.length>60||run.log.some(row=>typeof row.t!=='string'||!integer(row.d))||!Array.isArray(run.buffs)||!run.status||!run.armor||typeof run.armor!=='object'||Array.isArray(run.armor)||!Array.isArray(run.eventBag)||run.eventBag.length>20||run.questHistory&&!Array.isArray(run.questHistory)||!Number.isFinite(run.reputation))throw Error('shape');
   if(run.routes!==undefined&&(!Array.isArray(run.routes)||run.routes.length>12||run.routes.some(row=>!row||!integer(row.depth)||!['shelter','hunt','clue'].includes(row.key))))throw Error('routes');
   if(run.routePending!==undefined&&typeof run.routePending!=='boolean')throw Error('route');
   if(run.storyMoments!==undefined&&(!Array.isArray(run.storyMoments)||run.storyMoments.length>3||run.storyMoments.some(n=>!integer(n,2))))throw Error('story');

@@ -10,8 +10,8 @@ function details(item){
 }
 function offer(title,description,fn,disabled=false,className=''){const card=textNode('div','','choice '+className);card.appendChild(textNode('p',description));btn(title,fn,false,disabled,card);$('choices').appendChild(card);}
 function render(){
-  $('updatesLink').href='updates.html?v=0.18.0-journal&lang='+db.settings.language;
-  const c=CLASSES[s.class],st=stats();$('classTag').textContent=c.name.toUpperCase();$('heroName').textContent=c.hero;$('heroDesc').textContent=c.title;$('heroLore').textContent=c.lore;
+  $('updatesLink').href='updates.html?v=0.18.0-interface&lang='+db.settings.language;
+  const c=CLASSES[s.class],st=stats();$('classTag').textContent=c.name.toUpperCase();$('heroName').textContent=c.hero;$('heroDesc').textContent=c.title;
   $('classes').replaceChildren();Object.entries(CLASSES).forEach(([key,value])=>{const b=btn(value.icon+' '+value.name,()=>switchClass(key),false,false,$('classes'));b.className=key===s.class?'selected':'';b.title='Switch to '+value.hero+'. Your current hero is saved.';});
   $('level').textContent='LEVEL '+s.level;$('xpText').textContent=s.xp+' / '+needXp()+' XP';$('xpBar').style.width=(s.xp/needXp()*100)+'%';$('healthText').textContent=Math.ceil(s.hp)+' / '+st.hp;$('hpBar').style.width=clamp(s.hp/st.hp*100,0,100)+'%';
   const fields={skillPowerStat:"+"+(Math.round(st.skillPower*1000)/10)+"%",attackStat:st.dmg,goldStat:s.gold,critStat:Math.round(st.crit*100)+'%',defStat:st.def,speedStat:st.speed,critDmgStat:Math.round(st.critDmg*100)+'%',repStat:s.reputation,dodgeStat:Math.round(dodgeChance()*100)+'%',maxHpStat:st.hp};for(const [id,value]of Object.entries(fields))$(id).textContent=value;
@@ -19,11 +19,11 @@ function render(){
   $('affinity').textContent=affinity()?'✓ '+c.affinity:'Off-class weapon. Equip a '+c.name+' weapon to gain: '+c.affinity;
   $('affinity').className=affinity()?'affinity active':'affinity';$('equipped').replaceChildren(weaponSymbol(equipped()),document.createTextNode(equipped().name+' · Lv.'+equipped().level));
   $('depth').textContent='DEPTH '+String(Math.max(1,s.depth)).padStart(2,'0');$('best').textContent=c.name.toUpperCase()+' BEST '+Math.max(record().bestDepth,s.depth);$('kills').textContent=s.kills+' kills · '+s.miniKills+' minibosses';
-  $('pots').textContent=s.potions;$('potion').disabled=!s.potions||s.hp>=st.hp||s.phase==='dead';$('slots').textContent=s.inventory.length+' / '+MAX_BAG;
+  $('pots').textContent=s.potions;$('potion').disabled=!s.potions||s.hp>=st.hp||s.phase==='dead';$('slots').textContent=bagCount()+' / '+MAX_BAG;
   renderEquipment();renderQuests();renderSkills();renderGearTabs();renderHeldRelics();
   renderJournal();
   const badges=[s.ailmentWard?qolText('Ailment ward ready','異常防護已就緒'):'',...Object.entries(s.itemBuffs||{}).filter(([,n])=>n>0).map(([key,n])=>tr(SUPPLIES[key==='cleanse'?'antidote':key]?.name||key)+' ×'+n),...Object.entries(s.status).filter(([,n])=>n>0).map(([k,n])=>k+' '+n+' turns'),s.focus?'+60% riposte ready':'',s.shield?'Shield '+s.shield+' ('+s.shieldTurns+' enemy actions)':'',s.smoke?'Smoke: next attack evaded':'',s.nextCrit?'Next damaging action: guaranteed crit':''].filter(Boolean);
-  const trial=combatTrialState()||s.synergy;
+  const trial=combatTrialState()||s.synergy||{breach:s.dailyBrace};
   if(trial?.breach)badges.push(tr(echoLine('Next action: Basic attack breaks an active stance','下一次行動：普攻可破除現有架勢')));
   if(trial?.lastSkill!=null&&!trial.alternated&&!trial.swapped&&(!s.synergy||flowTechnique()))badges.push(tr(echoLine('Swap skills to shorten the previous skill’s cooldown once','交替施技可縮短上一項技能冷卻，本場一次')));
   if(s.synergy?.froze)badges.push(tr(echoLine('Next freeze chills instead','下一次冰凍只會削弱攻擊')));
@@ -33,13 +33,13 @@ function render(){
   $('actions').replaceChildren();$('choices').replaceChildren();$('campNav').replaceChildren();$('campNav').hidden=s.phase!=='camp';$('choices').className=s.phase==='camp'?'choices camp-view':'choices';$('intent').hidden=s.phase!=='fight';$('enemyHealth').style.display=s.phase==='fight'?'block':'none';$('enemyEffects').replaceChildren();
   if(s.phase==='fight')renderFight();else if(s.phase==='camp')renderCamp();else if(['shop','trader'].includes(s.phase))renderShop();else if(s.phase==='npc')renderNpc();
   else if(s.relicChest)renderRelicChest();else if(s.exploration)renderExpedition();else if(routeReady())renderRoutes();else if(s.phase==='dead'){setEvent('YOUR DESCENT ENDS HERE',c.hero+' will return','Depth '+s.depth+' · '+s.kills+' kills · Level '+s.level+'. Her record is safe. Another journey awaits.');btn('Start a new '+c.name+' run',requestRestart,true);}
-  else if(s.phase==='ready'){setEvent('FOUR HEROINES. FOUR STORIES.','Beyond the last light',c.lore);btn('Enter the dungeon [E]',explore,true);}
+  else if(s.phase==='ready'){setEvent('FOUR HEROINES. FOUR STORIES.','Beyond the last light','Choose a heroine and descend.');btn('Enter the dungeon [E]',explore,true);}
   else{setEvent(s.eventTag||'THE PATH CONTINUES',s.eventTitle||'Deeper into the dark',s.eventDesc||'There is always another door.');btn('Explore deeper [E]',explore,true);}
   renderRecentLoot();
   $('language').value=db.settings.language;$('musicVolume').value=Math.round(db.settings.musicVolume*100);$('sfxVolume').value=Math.round(db.settings.sfxVolume*100);$('sound').textContent='♫ Sound '+(db.settings.audioEnabled?'on':'off');musicDirector.sync();translatePage();drawPortrait();renderExperience();syncCampChatter();
 }
 function renderEquipment(){
-  $('armorEquipment').replaceChildren();for(const slot of ARMOR_SLOTS){const item=s.inventory.find(a=>a.id===s.armor[slot]);const row=textNode('div','','armor-slot');row.appendChild(textNode('span',slot.toUpperCase()));row.appendChild(textNode('b',item?item.name+' · Lv.'+item.level:'Empty slot'));if(item)btn('Unequip',()=>unequipArmor(slot),false,!canManage(),row);$('armorEquipment').appendChild(row);}
+  $('armorEquipment').replaceChildren();for(const slot of ARMOR_SLOTS){const item=s.inventory.find(a=>a.id===s.armor[slot]);const row=textNode('div','','armor-slot');row.appendChild(textNode('span',slot.toUpperCase()));row.appendChild(textNode('b',item?item.name+' · Lv.'+item.level:'Empty slot'));if(item)btn('Unequip',()=>unequipArmor(slot),false,!canManage()||bagCount()>=MAX_BAG,row);$('armorEquipment').appendChild(row);}
   const counts=ARMOR_SETS.map(set=>({set,count:wearing().filter(a=>a.set===set.id).length})).filter(a=>a.count);
   $('setBonuses').replaceChildren();counts.forEach(({set,count})=>$('setBonuses').appendChild(textNode('p',set.name+' '+count+'/3 · '+(count===3?'ACTIVE: ':'Collect all 3: ')+set.desc,count===3?'set-active':'')));
 }
@@ -116,7 +116,7 @@ function shopOffer(item){
   }else card.appendChild(textNode('p',ARMOR_SETS.find(set=>set.id===item.set).desc,'effect'));
   if(item.curse){const cost=textNode('section','','stock-curse');cost.appendChild(textNode('h4','Cost while equipped'));cost.appendChild(textNode('b',curseOf(item).name));cost.appendChild(textNode('p',curseOf(item).desc));if(item.curse==='hunger')cost.appendChild(textNode('p','Cost now: '+hungerCost(item)+' gold per weapon attack or damaging skill.'));card.appendChild(cost);}
   const stock=s.phase==='camp'?s.camp.stock:s.stock;
-  btn('Buy · '+buyPrice(item)+'g',()=>{const current=stock.findIndex(entry=>entry.id===item.id);if(current>=0)buy(current);},false,s.gold<buyPrice(item)||s.inventory.length>=MAX_BAG,card);$('choices').appendChild(card);
+  btn('Buy · '+buyPrice(item)+'g',()=>{const current=stock.findIndex(entry=>entry.id===item.id);if(current>=0)buy(current);},false,s.gold<buyPrice(item)||bagCount()>=MAX_BAG,card);$('choices').appendChild(card);
 }
 function renderStock(stock){
   const toolbar=textNode('div','','stock-toolbar');toolbar.appendChild(textNode('label','Sort stock'));const select=textNode('select');select.setAttribute?.('aria-label','Sort stock');
@@ -164,7 +164,7 @@ function renderCampConversation(){
 }
 function toggleGear(tab){advanceTutorial('equipment');db.settings.gearOpen=!db.settings.gearOpen;playActionSound(db.settings.gearOpen?'equip':'close');save();render();}
 function closeGear(){db.settings.gearOpen=false;playActionSound('close');save();render();}
-function renderGearTabs(){const open=!!db.settings.gearOpen;$('gearPanel').hidden=!open;$('equipmentPane').hidden=!open;$('equipmentToggle').setAttribute?.('aria-expanded',String(open));$('equipmentToggle').textContent=tr('Equipment & inventory')+' '+s.inventory.length+'/'+MAX_BAG;$('weaponEquipment').replaceChildren();$('weaponEquipment').appendChild(gearHeading('h3',equipped()));$('weaponEquipment').appendChild(textNode('p',details(equipped())));renderLoadoutChoices();}
+function renderGearTabs(){const open=!!db.settings.gearOpen;$('gearPanel').hidden=!open;$('equipmentPane').hidden=!open;$('equipmentToggle').setAttribute?.('aria-expanded',String(open));$('equipmentToggle').textContent=tr('Equipment & inventory')+' '+bagCount()+'/'+MAX_BAG;$('weaponEquipment').replaceChildren();$('weaponEquipment').appendChild(gearHeading('h3',equipped()));$('weaponEquipment').appendChild(textNode('p',details(equipped())));renderLoadoutChoices();}
 function renderNpc(){
   const k=s.npc.kind;setEvent('A STRANGER IN THE DEEP',...NPCS[k]);
   if(k==='knight'){offer('Give a potion','Lose 1 potion. Gain equipment and +1 reputation.',()=>npcChoice('aid'),!s.potions);offer('Challenge the knight','Fight an armored duelist. −1 reputation. Victory grants extra gold and equipment.',()=>npcChoice('fight'));}
@@ -176,13 +176,20 @@ function renderNpc(){
   btn('Walk away',leavePlace,true);
 }
 function manualSection(parent,title,body){const section=textNode('section','','manual-section');section.appendChild(textNode('h3',title));if(body)section.appendChild(textNode('p',body));parent.appendChild(section);return section;}
+$('openMenu').onclick=()=>$('siteMenu').showModal();
+$('closeMenu').onclick=()=>$('siteMenu').close();
+for(const id of ['help','updatesLink','journeysBtn','forgeBtn','optionsBtn','leaderboardBtn','restart']){
+  $(id).addEventListener?.('click',()=>$('siteMenu').close(),true);
+}
+$('openJournal').onclick=()=>$('battleJournal').showModal();
+$('closeJournal').onclick=()=>$('battleJournal').close();
 $('equipmentToggle').onclick=()=>toggleGear('equipment');$('gearClose').onclick=closeGear;
 $('potion').onclick=drinkPotion;$('help').onclick=()=>openManual('help');$('skillInfo').onclick=()=>openManual('skills');$('recordsBtn').onclick=()=>openManual('records');$('catalogBtn').onclick=()=>openManual('gear');$('closeModal').onclick=()=>$('modal').close();$('restart').onclick=requestRestart;
 $('sound').onclick=toggleAudio;$('language').onchange=()=>setLanguage($('language').value);$('nextTrack').onclick=()=>musicDirector.nextTrack();
 for(const [id,setting]of [['musicVolume','musicVolume'],['sfxVolume','sfxVolume']])$(id).oninput=()=>{db.settings[setting]=clamp(Number($(id).value)/100,0,1);musicDirector.volumes();save();};
 
 document.addEventListener('keydown',event=>{
-  if(event.repeat||$('precisionModal').open||$('modal').open||$('leaderboardModal').open||$('optionsModal').open||$('journeyModal').open||$('shareModal').open||$('forgeModal').open||/INPUT|TEXTAREA|SELECT/.test(event.target.tagName))return;const key=event.key.toLowerCase(),actions={a:'attack',s:'skill0',f:'skill1',g:'guard',d:'dodge'};
+  if(event.repeat||$('siteMenu').open||$('battleJournal').open||$('precisionModal').open||$('modal').open||$('leaderboardModal').open||$('optionsModal').open||$('journeyModal').open||$('shareModal').open||$('forgeModal').open||/INPUT|TEXTAREA|SELECT/.test(event.target.tagName))return;const key=event.key.toLowerCase(),actions={a:'attack',s:'skill0',f:'skill1',g:'guard',d:'dodge'};
   if(key==='i'){event.preventDefault();toggleGear('backpack');}if(key==='o'){event.preventDefault();toggleGear('equipment');}
   if(actions[key]){event.preventDefault();turn(actions[key]);}if(key==='h'){event.preventDefault();useSelectedSupply();}if(key==='e'){event.preventDefault();if(s.phase==='camp')leavePlace();else explore();}
 });
@@ -334,6 +341,7 @@ function renderRecentLoot(){
       const actions=textNode('div','','loot-actions');
       if(canManage())btn(tr('Equip'),()=>equipItem(item.id),false,false,actions);
       btn(qolText('Keep in backpack','放在背包'),dismiss,false,false,actions);
+      btn(tr('Sell')+' · '+sellPrice(item)+'g',()=>sellItem(item.id),false,false,actions);
       card.appendChild(actions);
     }
     root.appendChild(card);
