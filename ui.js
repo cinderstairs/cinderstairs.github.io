@@ -10,7 +10,7 @@ function details(item){
 }
 function offer(title,description,fn,disabled=false,className=''){const card=textNode('div','','choice '+className);card.appendChild(textNode('p',description));btn(title,fn,false,disabled,card);$('choices').appendChild(card);}
 function render(){
-  $('updatesLink').href='updates.html?v=0.18.0&lang='+db.settings.language;
+  $('updatesLink').href='updates.html?v=0.18.0-journal&lang='+db.settings.language;
   const c=CLASSES[s.class],st=stats();$('classTag').textContent=c.name.toUpperCase();$('heroName').textContent=c.hero;$('heroDesc').textContent=c.title;$('heroLore').textContent=c.lore;
   $('classes').replaceChildren();Object.entries(CLASSES).forEach(([key,value])=>{const b=btn(value.icon+' '+value.name,()=>switchClass(key),false,false,$('classes'));b.className=key===s.class?'selected':'';b.title='Switch to '+value.hero+'. Your current hero is saved.';});
   $('level').textContent='LEVEL '+s.level;$('xpText').textContent=s.xp+' / '+needXp()+' XP';$('xpBar').style.width=(s.xp/needXp()*100)+'%';$('healthText').textContent=Math.ceil(s.hp)+' / '+st.hp;$('hpBar').style.width=clamp(s.hp/st.hp*100,0,100)+'%';

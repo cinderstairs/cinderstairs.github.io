@@ -67,7 +67,7 @@ function openHeroPicker(){
 function renderJourneys(tab=journeyTab){journeyTab=tab;renderLegacyJourneys();}
 function runHonors(){return ACHIEVEMENTS.filter(([id,,,test])=>['counter','evade','guardian','set','depth'].includes(id)&&test()).map(([id])=>id);}
 function renderRetention(){
- ensureRetention();$('combatFeed').hidden=s.phase!=='fight';$('battleJournal').hidden=s.phase!=='fight';if(s.phase!=='fight')$('combatFeed').replaceChildren();
+ ensureRetention();$('combatFeed').hidden=s.phase!=='fight';if(s.phase!=='fight')$('combatFeed').replaceChildren();
  const story=$('storyMilestones');story.replaceChildren();for(const index of db.experience.stories[s.class]||[]){story.appendChild(textNode('h4',tr(STORY_CHAPTERS[s.class][index][0])));story.appendChild(textNode('p',tr(STORY_CHAPTERS[s.class][index][1])));}
  $('storyNotice').hidden=!s.storyNotice;$('storyNotice').textContent=s.storyNotice?tr('Story discovered')+': '+tr(s.storyNotice):'';
  const objective=$('dailyProgress');objective.hidden=s.mode!=='daily';if(s.mode==='daily'){const daily=dailyObjective();objective.textContent=(s.dailyComplete?'✓ ':'')+tr(daily.label)+' · '+daily.current+'/'+daily.target+(s.dailyComplete?' · '+tr('Cosmetic unlocked'):'');}
